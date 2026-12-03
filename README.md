@@ -41,13 +41,15 @@ you can also download classic client content directly from `MaximumADHD`'s githu
 Right mouse button drag turns the camera; the wheel (or `I` / `O`) zooms; arrow keys / `,` `.` pan.
 Left click uses the engine's menu and tools. On touch, drag turns the camera and a tap clicks.
 
-## decompiled bridge
+## decompiled bridge & wasm build
 
-`decompiled/` contains the decompiled browser bridge from `openrbx.wasm`:
+`decompiled/` contains the decompiled browser bridge from `openrbx.wasm` together with the complete, self-contained `OpenRBX` (`4c44c24`) + `G3D` + `Mesa-6.5` (`OSMesa`) source tree and `CMake` build needed to recompile `openrbx.js` + `openrbx.wasm` from source with emscripten:
 
+- `decompiled/build_wasm.sh` & `decompiled/CMakeLists.txt`: one-command standalone `emcmake` / `cmake` build (`./decompiled/build_wasm.sh`) producing a drop-in `openrbx.js` + `openrbx.wasm`
+- `decompiled/openrbx_wasm_bridge.cpp` & `decompiled/wasm_stubs.cpp`: reconstructed c++ browser bridge (`WebWindow`, `WebUserInput`, `WebMetric`, `LogForwarder`, `ShellVerb`, `State`, and all 16 `rbx_*` exports) plus minimal `FMOD Ex` / `libcurl` / `sysinfo` wasm stubs
+- `decompiled/openrbx/`: trimmed [`OpenRBX-org/OpenRBX`](https://github.com/OpenRBX-org/OpenRBX) `4c44c24` engine, `G3D`, `GLU`, and `Mesa-6.5` `OSMesa` sources (`1,700` files) with 13 targeted wasm portability patches
 - `decompiled/openrbx_bridge.dcmp`: raw wabt `1.0.36` `wasm-decompile` output for the bridge functions (`14355`, `14359`, and `14362..14401`)
-- `decompiled/openrbx_wasm_bridge.cpp`: reconstructed c++20 translation unit (`WebWindow`, `WebUserInput`, `WebMetric`, `LogForwarder`, `ShellVerb`, `State`, and the 16 `rbx_*` c exports) paired with upstream `OpenRBX-org/OpenRBX`
-- `decompiled/README.md`: memory layout, vtable map, and emscripten build notes
+- `decompiled/README.md`: build instructions, patch list, memory layout, and vtable map
 
 ## Licence
 
