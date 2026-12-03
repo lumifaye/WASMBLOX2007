@@ -41,6 +41,14 @@ you can also download classic client content directly from `MaximumADHD`'s githu
 Right mouse button drag turns the camera; the wheel (or `I` / `O`) zooms; arrow keys / `,` `.` pan.
 Left click uses the engine's menu and tools. On touch, drag turns the camera and a tap clicks.
 
+## decompiled bridge
+
+`decompiled/` contains the decompiled browser bridge from `openrbx.wasm`:
+
+- `decompiled/openrbx_bridge.dcmp`: raw wabt `1.0.36` `wasm-decompile` output for the bridge functions (`14355`, `14359`, and `14362..14401`)
+- `decompiled/openrbx_wasm_bridge.cpp`: reconstructed c++20 translation unit (`WebWindow`, `WebUserInput`, `WebMetric`, `LogForwarder`, `ShellVerb`, `State`, and the 16 `rbx_*` c exports) paired with upstream `OpenRBX-org/OpenRBX`
+- `decompiled/README.md`: memory layout, vtable map, and emscripten build notes
+
 ## Licence
 
 OpenRBX is GPLv3 (https://github.com/OpenRBX-org/OpenRBX), not public domain. The patch that makes it
