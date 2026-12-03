@@ -99,14 +99,40 @@
   .boot h2 { margin: 0; font: 700 18px var(--display); }
   .boot p { margin: 0; color: #b8c3ce; font-size: 13px; }
   .boot label { display: grid; gap: 4px; font-size: 12px; color: #b8c3ce; }
-  .boot select, .boot input[type="file"] { color: var(--stage-fg); font: 13px var(--body); }
-  .boot select { background: #141b23; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 7px 8px; }
+  .boot select, .boot input[type="file"], .boot input[type="text"] { color: var(--stage-fg); font: 13px var(--body); }
+  .boot select, .boot input[type="text"] { background: #141b23; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 7px 8px; width: 100%; }
   .boot input[type="file"]::file-selector-button { margin-right: 8px; }
+  .boot .btn { background: #1b232c; border-color: rgba(255,255,255,.2); color: var(--stage-fg); }
+  .boot .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .meter { display: grid; gap: 4px; font: 12px var(--mono); color: #b8c3ce; }
   .meter .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
   .meter .bar i { display: block; height: 100%; width: 0; background: #5fb0f0; transition: width .15s; }
+  .panel-meter { display: grid; gap: 4px; font: 12px var(--mono); color: var(--fg-muted); }
+  .panel-meter .bar { height: 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+  .panel-meter .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
   .boot-error { color: #ffaba5; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .panel-msg { font: 12px/1.5 var(--mono); color: var(--fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .panel-msg.error { color: var(--danger); }
+  .panel-msg.ok { color: var(--ok); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .input-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .input-row .text-input { flex: 1 1 180px; min-width: 0; }
+  .text-input {
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--fg);
+    border-radius: 6px; padding: 6px 8px; font: 13px var(--body); width: 100%;
+  }
+  .dropzone {
+    border: 1px dashed var(--line); background: var(--surface-2); color: var(--fg-muted);
+    border-radius: 6px; padding: 10px 12px; font-size: 12.5px; text-align: center;
+  }
+  .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
+  textarea#placeXml {
+    width: 100%; min-height: 110px; resize: vertical; background: var(--surface-2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 12px/1.5 var(--mono); tab-size: 2;
+  }
+  details.sub-details { border-top: 1px solid var(--line); padding-top: 10px; }
+  details.sub-details summary { cursor: pointer; font-weight: 500; font-size: 13px; color: var(--fg); user-select: none; }
+  details.sub-details[open] { display: grid; gap: 8px; }
 
   .bar-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
   .bar-tools .spacer { flex: 1 1 8px; }
@@ -225,11 +251,33 @@
                 </select>
               </label>
 
+              <label for="ghBootPack">download content from maximumadhd's github (optional)
+                <select id="ghBootPack">
+                  <option value="2007-mid">mid 2007 client (MaximumADHD/Roblox-2007-Client, 2.5 mb)</option>
+                  <option value="2007-mar">march 2007 0.3.368.0 (MaximumADHD/Roblox_0.3.368.0, 4.1 mb)</option>
+                  <option value="2008-mid">mid 2008 client (MaximumADHD/Roblox-2008-Client, 2.5 mb)</option>
+                  <option value="custom">custom github repo or branch</option>
+                </select>
+              </label>
+              <label for="ghBootRepo" id="ghBootRepoWrap" hidden>github repo path (for example MaximumADHD/Roblox-2007-Client)
+                <input type="text" id="ghBootRepo" value="MaximumADHD/Roblox-2007-Client" spellcheck="false" autocomplete="off">
+              </label>
+              <div class="row">
+                <button class="btn" type="button" id="ghBootBtn">download content</button>
+              </div>
+              <div class="meter" id="meterGhBoot" hidden><span>github content <b id="ghBootLabel">waiting</b></span><div class="bar"><i></i></div></div>
+
               <label for="folder">Your content folder (optional)
                 <input type="file" id="folder" webkitdirectory directory multiple>
               </label>
               <label for="files">or individual content files, such as comics.fnt
                 <input type="file" id="files" multiple>
+              </label>
+              <label for="bootPlace">initial custom place file (optional)
+                <input type="file" id="bootPlace" accept=".rbxl,.rbxlx,.rbxm,.rbxmx,.xml">
+              </label>
+              <label for="bootPlaceUrl">or initial custom place url (optional, supports ?place=url)
+                <input type="text" id="bootPlaceUrl" placeholder="https://.../place.rbxl" spellcheck="false" autocomplete="off">
               </label>
               <p id="pickedNote" hidden></p>
 
@@ -303,9 +351,40 @@ print("dropped 5 bricks")</textarea>
 
         <div class="tabpanel" role="tabpanel" id="panel-place" aria-labelledby="tab-place" hidden>
           <h3>Open a place</h3>
-          <p>Load a <code>.rbxl</code>, <code>.rbxm</code> or <code>.xml</code> file. It replaces what is in the world. Large places take a few seconds and run slowly in software rendering.</p>
+          <p>load a local <code>.rbxl</code>, <code>.rbxlx</code>, <code>.rbxm</code>, <code>.rbxmx</code>, or <code>.xml</code> file, fetch a place url, pick an archived 2007 place from maximumadhd's github, or paste raw place xml. opening a place replaces what is in the world.</p>
           <div id="mapList" class="maplist" hidden></div>
-          <input type="file" id="placeFile" accept=".rbxl,.rbxm,.xml" disabled aria-label="Place file">
+          <div id="ghPlaceList" class="maplist"></div>
+          <label for="placeFile" style="display:grid;gap:4px;font-size:12px;color:var(--fg-muted)">local place file
+            <input type="file" id="placeFile" accept=".rbxl,.rbxlx,.rbxm,.rbxmx,.xml" disabled aria-label="Place file">
+          </label>
+          <div class="dropzone" id="placeDrop">drop a .rbxl / .rbxlx / .rbxm / .xml place file here (or onto the game view)</div>
+          <div class="input-row">
+            <input type="url" class="text-input" id="placeUrl" placeholder="https://.../map.rbxl or github file link" aria-label="custom place url" spellcheck="false" autocomplete="off">
+            <button class="btn" type="button" id="placeUrlBtn" disabled>load url</button>
+          </div>
+          <details class="sub-details">
+            <summary>paste custom place xml</summary>
+            <textarea id="placeXml" spellcheck="false" aria-label="custom place xml" placeholder="<roblox version=&quot;4&quot;>...</roblox>"></textarea>
+            <div class="row">
+              <button class="btn" type="button" id="placeXmlBtn" disabled>load pasted xml</button>
+            </div>
+          </details>
+          <p id="placeMsg" class="panel-msg" hidden></p>
+
+          <h3>download content from maximumadhd's github</h3>
+          <p>fetch classic client assets directly into the browser filesystem (textures, sky, meshes, <code>comics.fnt</code>, and <code>character.rbxm</code> for Play Solo).</p>
+          <div class="input-row">
+            <select class="select" id="ghPanelPack" aria-label="maximumadhd content pack" style="flex:1 1 180px">
+              <option value="2007-mid">mid 2007 client (MaximumADHD/Roblox-2007-Client)</option>
+              <option value="2007-mar">march 2007 0.3.368.0 (MaximumADHD/Roblox_0.3.368.0)</option>
+              <option value="2008-mid">mid 2008 client (MaximumADHD/Roblox-2008-Client)</option>
+              <option value="custom">custom github repo or branch</option>
+            </select>
+            <button class="btn" type="button" id="ghPanelBtn">download &amp; apply</button>
+          </div>
+          <input type="text" class="text-input" id="ghPanelRepo" value="MaximumADHD/Roblox-2007-Client" aria-label="custom github repository" spellcheck="false" autocomplete="off" hidden>
+          <div class="panel-meter" id="meterGhPanel" hidden><span>github content <b id="ghPanelLabel">waiting</b></span><div class="bar"><i></i></div></div>
+          <p id="ghPanelMsg" class="panel-msg" hidden></p>
 
           <h3>Content in use</h3>
           <dl class="kv" id="contentInfo">
@@ -318,7 +397,7 @@ print("dropped 5 bricks")</textarea>
             <button class="btn" id="soloBtn" disabled>Play Solo</button>
             <button class="btn" id="restartBtn">Restart with other content</button>
           </div>
-          <p>Play Solo spawns a character, which needs <code>fonts/character.rbxm</code> from a Roblox content folder. Content is read in your browser and never uploaded.</p>
+          <p>Play Solo spawns a character, which needs <code>fonts/character.rbxm</code> from a roblox content folder or a downloaded maximumadhd pack. local files stay in your browser and are never uploaded.</p>
         </div>
 
         <div class="tabpanel" role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden>
@@ -343,6 +422,7 @@ print("dropped 5 bricks")</textarea>
 </div>
 
 <script src="scenes.js"></script>
+<script src="github-sources.js"></script>
 <script>
 (function () {
   "use strict";
@@ -350,11 +430,15 @@ print("dropped 5 bricks")</textarea>
   var $ = function (id) { return document.getElementById(id); };
   var ENGINE_WASM_BYTES = 5580860;       // used for the progress bar when the server sends no length
   var ALLOWED_EXT = /\.(png|jpe?g|bmp|tga|dds|gif|fnt|xml|rbxm|rbxl|mesh|lua|txt)$/i;
+  var PLACE_EXT = /\.(rbxlx?|rbxmx?|xml)$/i;
   var MAX_FILE_BYTES = 12 * 1024 * 1024;
+  var MAX_PLACE_BYTES = 64 * 1024 * 1024;
   var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
+  var GH_CONCURRENCY = 10;
   var LOG_LINES = 600;
 
   var S = window.OPENRBX_SCENES;
+  var G = window.OPENRBX_GITHUB;
   var M = null;                          // the Emscripten module
   var api = {};
   var W = 480, H = 300;
@@ -362,6 +446,10 @@ print("dropped 5 bricks")</textarea>
   var running = false;
   var currentScene = S.defaultScene;
   var hasUserContent = false;
+  var githubContent = [];                // {parts, bytes}
+  var githubContentLabel = "";
+  var ghDownloading = false;
+  var pendingBootPlace = null;           // {name, bytes}
   var wasmBytes = null;
 
   /* ---------- status + log ---------- */
@@ -516,14 +604,171 @@ print("dropped 5 bricks")</textarea>
   }
 
   function updatePickedNote() {
-    var p = pickedFromInputs(), note = $("pickedNote");
-    if (!p.files.length && !p.skipped) { note.hidden = true; return; }
-    note.hidden = false;
-    note.textContent = p.files.length + " file" + (p.files.length === 1 ? "" : "s") + " (" + (p.bytes / 1048576).toFixed(1) + " MB) will replace the placeholders" +
-      (p.skipped ? "; " + p.skipped + " skipped (sounds, large or unsupported files)." : ".");
+    var p = pickedFromInputs(), note = $("pickedNote"), parts = [];
+    if (githubContent.length) {
+      var ghBytes = githubContent.reduce(function (s, f) { return s + f.bytes.length; }, 0);
+      parts.push("github pack ready: " + githubContent.length + " files (" + (ghBytes / 1048576).toFixed(1) + " mb) from " + githubContentLabel);
+    }
+    if (p.files.length || p.skipped) {
+      parts.push(p.files.length + " local file" + (p.files.length === 1 ? "" : "s") + " (" + (p.bytes / 1048576).toFixed(1) + " mb) will replace placeholders" +
+        (p.skipped ? "; " + p.skipped + " skipped" : ""));
+    }
+    var bootPlaceFile = $("bootPlace").files && $("bootPlace").files[0];
+    var bootUrl = $("bootPlaceUrl").value.trim();
+    if (bootPlaceFile) parts.push("initial place file: " + bootPlaceFile.name);
+    else if (bootUrl) parts.push("initial place url queued");
+    note.hidden = !parts.length;
+    note.textContent = parts.join(" · ");
   }
   $("folder").onchange = updatePickedNote;
   $("files").onchange = updatePickedNote;
+  $("bootPlace").onchange = updatePickedNote;
+  $("bootPlaceUrl").oninput = updatePickedNote;
+
+  var urlQueryPlace = (function () {
+    try {
+      var sp = new URLSearchParams(location.search);
+      return (sp.get("place") || "").trim();
+    } catch (e) { return ""; }
+  })();
+  if (urlQueryPlace) {
+    $("bootPlaceUrl").value = urlQueryPlace;
+  }
+
+  /* ---------- maximumadhd github content downloader ---------- */
+  function syncGhCustomInput(selId, wrapOrInputId) {
+    var custom = $(selId).value === "custom";
+    $(wrapOrInputId).hidden = !custom;
+  }
+  $("ghBootPack").onchange = function () { syncGhCustomInput("ghBootPack", "ghBootRepoWrap"); };
+  $("ghPanelPack").onchange = function () { syncGhCustomInput("ghPanelPack", "ghPanelRepo"); };
+
+  function resolveGitHubPack(packKey, customSpec) {
+    if (packKey !== "custom" && G && G.CONTENT_PACKS[packKey]) {
+      var pack = G.CONTENT_PACKS[packKey];
+      return Promise.resolve({
+        label: pack.repo,
+        repo: pack.repo,
+        branch: pack.branch,
+        items: pack.files.map(function (rel) {
+          return { rel: rel, url: G.rawGitHubUrl(pack.repo, pack.branch, pack.prefix + rel) };
+        })
+      });
+    }
+    var parsed = G ? G.parseGitHubRepoSpec(customSpec) : null;
+    if (!parsed) {
+      return Promise.reject(new Error("enter a valid github repository like MaximumADHD/Roblox-2007-Client."));
+    }
+    var branchPromise = parsed.branch
+      ? Promise.resolve(parsed.branch)
+      : fetch("https://api.github.com/repos/" + parsed.repo).then(function (r) {
+          if (r.status === 403) throw new Error("github api rate limit reached for custom repos. pick one of the built-in maximumadhd presets above instead.");
+          if (!r.ok) throw new Error("repository " + parsed.repo + " not found (http " + r.status + ").");
+          return r.json();
+        }).then(function (info) { return info.default_branch || "main"; });
+
+    return branchPromise.then(function (branch) {
+      return fetch("https://api.github.com/repos/" + parsed.repo + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1").then(function (r) {
+        if (r.status === 403) throw new Error("github api rate limit reached for custom repos. pick one of the built-in maximumadhd presets above instead.");
+        if (!r.ok) throw new Error("could not list " + parsed.repo + "@" + branch + " (http " + r.status + ").");
+        return r.json();
+      }).then(function (treeData) {
+        var entries = (treeData && treeData.tree) || [];
+        var items = [];
+        entries.forEach(function (it) {
+          if (it.type !== "blob" || !ALLOWED_EXT.test(it.path)) return;
+          if (it.size && it.size > MAX_FILE_BYTES) return;
+          var rel = G.stripContentPrefix(it.path, parsed.prefix);
+          if (!rel) return;
+          items.push({ rel: rel, url: G.rawGitHubUrl(parsed.repo, branch, it.path) });
+        });
+        if (!items.length) {
+          throw new Error("no compatible content/ assets found in " + parsed.repo + "@" + branch + ".");
+        }
+        return { label: parsed.repo + "@" + branch, repo: parsed.repo, branch: branch, items: items };
+      });
+    });
+  }
+
+  function downloadGitHubPack(packKey, customSpec, meterId, labelId, msgEl) {
+    if (ghDownloading) return Promise.reject(new Error("a github content download is already running."));
+    ghDownloading = true;
+    $("ghBootBtn").disabled = true;
+    $("ghPanelBtn").disabled = true;
+    if (msgEl) { msgEl.hidden = true; msgEl.className = "panel-msg"; }
+    $(meterId).hidden = false;
+    setMeter(meterId, labelId, 0, "resolving manifest…");
+
+    return resolveGitHubPack(packKey, customSpec).then(function (plan) {
+      var total = plan.items.length, done = 0, next = 0, totalBytes = 0;
+      var results = new Array(total);
+      setMeter(meterId, labelId, 0, "0 / " + total + " files");
+
+      function worker() {
+        if (next >= total) return Promise.resolve();
+        var idx = next++;
+        var item = plan.items[idx];
+        return fetch(item.url).then(function (r) {
+          if (!r.ok) throw new Error(item.rel + ": http " + r.status);
+          return r.arrayBuffer();
+        }).then(function (buf) {
+          var bytes = new Uint8Array(buf);
+          totalBytes += bytes.length;
+          if (totalBytes > MAX_TOTAL_BYTES) throw new Error("downloaded content exceeded memory limit.");
+          results[idx] = { parts: item.rel.split("/").filter(Boolean), bytes: bytes };
+          done++;
+          setMeter(meterId, labelId, done / total, done + " / " + total + " files (" + (totalBytes / 1048576).toFixed(1) + " mb)");
+          return worker();
+        });
+      }
+
+      var workers = [];
+      for (var w = 0; w < Math.min(GH_CONCURRENCY, total); w++) workers.push(worker());
+      return Promise.all(workers).then(function () {
+        githubContent = results.filter(Boolean);
+        githubContentLabel = plan.label;
+        setMeter(meterId, labelId, 1, "ready (" + githubContent.length + " files, " + (totalBytes / 1048576).toFixed(1) + " mb)");
+        updatePickedNote();
+        if (M) {
+          githubContent.forEach(function (f) { putFile("/content", f.parts, f.bytes); });
+          hasUserContent = true;
+          updateContentInfo();
+          $("soloBtn").disabled = !hasCI("/content", ["fonts", "character.rbxm"]);
+          log("mounted " + githubContent.length + " files from " + plan.label + ".", "sys");
+        }
+        if (msgEl) {
+          msgEl.hidden = false;
+          msgEl.className = "panel-msg ok";
+          msgEl.textContent = "downloaded " + githubContent.length + " files from " + plan.label + (M ? " into /content (restart or reload scene to refresh cached textures)." : ".");
+        }
+      });
+    }).catch(function (err) {
+      var msg = String(err && err.message || err);
+      setMeter(meterId, labelId, 0, "failed");
+      if (msgEl) {
+        msgEl.hidden = false;
+        msgEl.className = "panel-msg error";
+        msgEl.textContent = msg;
+      } else {
+        var bm = $("bootMsg");
+        bm.hidden = false;
+        bm.textContent = msg;
+      }
+      log("github content download failed: " + msg, "error");
+    }).then(function () {
+      ghDownloading = false;
+      $("ghBootBtn").disabled = false;
+      $("ghPanelBtn").disabled = false;
+    });
+  }
+
+  $("ghBootBtn").onclick = function () {
+    $("bootMsg").hidden = true;
+    downloadGitHubPack($("ghBootPack").value, $("ghBootRepo").value, "meterGhBoot", "ghBootLabel", null);
+  };
+  $("ghPanelBtn").onclick = function () {
+    downloadGitHubPack($("ghPanelPack").value, $("ghPanelRepo").value, "meterGhPanel", "ghPanelLabel", $("ghPanelMsg"));
+  };
 
   // Writes a file under /content, matching existing folder and file names without regard to case so
   // a user's "Textures/Surfaces.png" replaces the placeholder "textures/surfaces.png".
@@ -555,15 +800,44 @@ print("dropped 5 bricks")</textarea>
   function mountContent() {
     M.FS.mkdirTree("/content");
     placeholder.forEach(function (f) { putFile("/content", f.path.split("/"), f.bytes); });
+    githubContent.forEach(function (f) { putFile("/content", f.parts, f.bytes); });
     var picked = pickedFromInputs();
     return picked.files.reduce(function (chain, item) {
       return chain.then(function () {
         return item.file.arrayBuffer().then(function (buf) { putFile("/content", item.parts, new Uint8Array(buf)); });
       });
     }, Promise.resolve()).then(function () {
-      hasUserContent = picked.files.length > 0;
+      hasUserContent = picked.files.length > 0 || githubContent.length > 0;
       return picked;
     });
+  }
+
+  function resolveInitialPlace() {
+    var bootFile = $("bootPlace").files && $("bootPlace").files[0];
+    if (bootFile) {
+      if (bootFile.size > MAX_PLACE_BYTES) return Promise.reject(new Error("initial place file exceeds 64 mb limit."));
+      return bootFile.arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf);
+        var check = G.inspectPlaceBytes(bytes);
+        if (!check.ok) throw new Error(check.reason);
+        return { name: bootFile.name, bytes: bytes };
+      });
+    }
+    var bootUrl = $("bootPlaceUrl").value.trim();
+    if (bootUrl) {
+      var target = G.normalizePlaceUrl(bootUrl);
+      return fetch(target.url).then(function (r) {
+        if (!r.ok) throw new Error(target.url + ": http " + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        if (buf.byteLength > MAX_PLACE_BYTES) throw new Error("initial place url exceeds 64 mb limit.");
+        var bytes = new Uint8Array(buf);
+        var check = G.inspectPlaceBytes(bytes);
+        if (!check.ok) throw new Error(check.reason);
+        return { name: target.name, bytes: bytes };
+      });
+    }
+    return Promise.resolve(null);
   }
 
   /* ---------- engine start ---------- */
@@ -576,11 +850,14 @@ print("dropped 5 bricks")</textarea>
     H = tall; W = Math.round(tall * aspect / 2) * 2;
 
     var logSys = function (t) { log(t, "sys"); };
-    return window.createOpenRBX({
-      wasmBinary: wasmBytes,
-      onVerb: onVerb,
-      print: engineLine,
-      printErr: function (s) { if (!/^(cache:|em\+\+)/.test(s)) log(s, "warn"); }
+    return resolveInitialPlace().then(function (initPlace) {
+      pendingBootPlace = initPlace;
+      return window.createOpenRBX({
+        wasmBinary: wasmBytes,
+        onVerb: onVerb,
+        print: engineLine,
+        printErr: function (s) { if (!/^(cache:|em\+\+)/.test(s)) log(s, "warn"); }
+      });
     }).then(function (mod) {
       M = mod;
       api.init = M.cwrap("rbx_init", "number", ["number", "number", "string"]);
@@ -600,7 +877,8 @@ print("dropped 5 bricks")</textarea>
       logSys("Rendering at " + W + "x" + H + ".");
       return mountContent();
     }).then(function (picked) {
-      logSys("Content ready (" + placeholder.length + " files" + (hasUserContent ? ", " + picked.files.length + " of yours" : "") + ").");
+      var extraCount = githubContent.length + picked.files.length;
+      logSys("content ready (" + placeholder.length + " bundled" + (extraCount ? ", " + extraCount + " added" : "") + ").");
       var rc = api.init(W, H, "/content/");
       if (rc !== 0) throw new Error("The engine failed to initialise. The engine log shows the reason; missing content files are the usual cause.");
 
@@ -609,7 +887,13 @@ print("dropped 5 bricks")</textarea>
       ctx = canvas.getContext("2d", { alpha: false });
       canvas.className = $("smoothBtn").getAttribute("aria-pressed") === "true" ? "smooth" : "crisp";
 
-      loadScene(currentScene, true);
+      if (pendingBootPlace) {
+        loadScene(currentScene, true);
+        openPlace(pendingBootPlace.name, pendingBootPlace.bytes);
+        pendingBootPlace = null;
+      } else {
+        loadScene(currentScene, true);
+      }
       api.setRunning(1);
       running = true;
 
@@ -694,11 +978,36 @@ print("dropped 5 bricks")</textarea>
     }
   });
 
+  function setPlaceMsg(text, kind) {
+    var el = $("placeMsg");
+    if (!text) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = "panel-msg" + (kind ? " " + kind : "");
+    el.textContent = text;
+  }
+
   function openPlace(name, bytes) {
+    if (!M) {
+      setPlaceMsg("start the engine first before opening a place.", "error");
+      return;
+    }
+    if (bytes.length > MAX_PLACE_BYTES) {
+      var sizeErr = name + " exceeds the 64 mb limit.";
+      setPlaceMsg(sizeErr, "error");
+      log(sizeErr, "error");
+      return;
+    }
+    var check = G ? G.inspectPlaceBytes(bytes) : { ok: true };
+    if (!check.ok) {
+      setPlaceMsg(check.reason, "error");
+      log("could not load " + name + ": " + check.reason, "error");
+      return;
+    }
     M.FS.mkdirTree("/place");
     var path = "/place/" + name.replace(/[^\w.\-]/g, "_");
     M.FS.writeFile(path, bytes);
     setStatus("Loading " + name + "…", "busy");
+    setPlaceMsg("loading " + name + " (" + (bytes.length / 1048576).toFixed(2) + " mb)…", "");
     log("Loading " + name + " (" + (bytes.length / 1048576).toFixed(1) + " MB)…", "sys");
     // Let the status text paint before the engine blocks the page while it parses the file.
     setTimeout(function () {
@@ -707,20 +1016,132 @@ print("dropped 5 bricks")</textarea>
       var rc = api.place(path);
       var secs = ((performance.now() - t0) / 1000).toFixed(1);
       log(rc === 0 ? "Loaded " + name + " in " + secs + " s." : "Could not load " + name + ". See the messages above.", rc === 0 ? "sys" : "error");
+      setPlaceMsg(rc === 0 ? "loaded " + name + " in " + secs + " s." : "engine failed to parse " + name + ". check the engine log for details.", rc === 0 ? "ok" : "error");
       sceneSel.selectedIndex = -1;
       $("sceneNote").textContent = rc === 0 ? name + " is loaded. Drag with the right mouse button to look around." : "";
       setRunLabel();
     }, 40);
   }
 
+  function loadPlaceFileObject(f) {
+    if (!f) return;
+    if (!PLACE_EXT.test(f.name)) {
+      setPlaceMsg("unsupported extension for " + f.name + ". choose a .rbxl, .rbxlx, .rbxm, .rbxmx, or .xml file.", "error");
+      return;
+    }
+    if (f.size > MAX_PLACE_BYTES) {
+      setPlaceMsg(f.name + " exceeds the 64 mb limit.", "error");
+      return;
+    }
+    f.arrayBuffer().then(function (buf) { openPlace(f.name, new Uint8Array(buf)); });
+  }
+
   $("placeFile").onchange = function () {
     var f = this.files[0]; if (!f) return;
-    var self = this;
-    f.arrayBuffer().then(function (buf) { openPlace(f.name, new Uint8Array(buf)); self.value = ""; });
+    loadPlaceFileObject(f);
+    this.value = "";
   };
+
+  function fetchPlaceFromUrl(rawUrl, triggerBtn) {
+    var target;
+    try {
+      target = G.normalizePlaceUrl(rawUrl);
+    } catch (e) {
+      setPlaceMsg(String(e.message || e), "error");
+      return Promise.resolve();
+    }
+    if (triggerBtn) triggerBtn.disabled = true;
+    setPlaceMsg("downloading " + target.name + "…", "");
+    return fetch(target.url).then(function (r) {
+      if (!r.ok) throw new Error(target.url + ": http " + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      if (buf.byteLength > MAX_PLACE_BYTES) throw new Error(target.name + " exceeds the 64 mb limit.");
+      openPlace(target.name, new Uint8Array(buf));
+    }).catch(function (e) {
+      var msg = String(e && e.message || e);
+      if (/failed to fetch|networkerror/i.test(msg)) {
+        msg = "could not fetch url (blocked by cors or network error). use a raw github url, a cors-enabled host, or download the file locally first.";
+      }
+      setPlaceMsg(msg, "error");
+      log(msg, "error");
+    }).then(function () {
+      if (triggerBtn) triggerBtn.disabled = !M;
+    });
+  }
+
+  $("placeUrlBtn").onclick = function () {
+    fetchPlaceFromUrl($("placeUrl").value, $("placeUrlBtn"));
+  };
+  $("placeUrl").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); if (M) fetchPlaceFromUrl($("placeUrl").value, $("placeUrlBtn")); }
+  });
+
+  $("placeXmlBtn").onclick = function () {
+    var xml = $("placeXml").value.trim();
+    if (!xml) {
+      setPlaceMsg("paste a <roblox> xml document first.", "error");
+      return;
+    }
+    var bytes = new TextEncoder().encode(xml);
+    openPlace("custom-place.rbxlx", bytes);
+  };
+
+  function wireDropTarget(el) {
+    el.addEventListener("dragover", function (e) {
+      if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") < 0) return;
+      e.preventDefault();
+      $("placeDrop").classList.add("dragover");
+    });
+    el.addEventListener("dragleave", function () {
+      $("placeDrop").classList.remove("dragover");
+    });
+    el.addEventListener("drop", function (e) {
+      $("placeDrop").classList.remove("dragover");
+      if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      var f = e.dataTransfer.files[0];
+      if (!M) {
+        if (PLACE_EXT.test(f.name) && f.size <= MAX_PLACE_BYTES) {
+          f.arrayBuffer().then(function (buf) {
+            var bytes = new Uint8Array(buf);
+            var check = G.inspectPlaceBytes(bytes);
+            if (!check.ok) {
+              var bm = $("bootMsg"); bm.hidden = false; bm.textContent = check.reason;
+              return;
+            }
+            pendingBootPlace = { name: f.name, bytes: bytes };
+            var note = $("pickedNote");
+            note.hidden = false;
+            note.textContent = "queued initial place: " + f.name + " (click start)";
+          });
+        }
+        return;
+      }
+      loadPlaceFileObject(f);
+    });
+  }
+  wireDropTarget($("placeDrop"));
+  wireDropTarget($("stage"));
+
+  function buildGitHubPlaceList() {
+    if (!G || !G.PRESET_PLACES || !G.PRESET_PLACES.length) return;
+    var box = $("ghPlaceList");
+    G.PRESET_PLACES.forEach(function (p) {
+      var b = document.createElement("button");
+      b.className = "btn"; b.type = "button";
+      var label = document.createElement("span"); label.textContent = p.name + " (github)";
+      var size = document.createElement("small"); size.textContent = p.size || "";
+      b.appendChild(label); b.appendChild(size);
+      b.onclick = function () { fetchPlaceFromUrl(p.url, b); };
+      b.disabled = true; b.dataset.map = "1";
+      box.appendChild(b);
+    });
+  }
 
   // Optional maps shipped next to the page: maps/manifest.json = [{"name": "...", "file": "x.rbxl"}]
   function loadMapList() {
+    buildGitHubPlaceList();
     fetch("maps/manifest.json").then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (list) {
       if (!list.length) return;
       var box = $("mapList"); box.hidden = false;
@@ -754,13 +1175,16 @@ print("dropped 5 bricks")</textarea>
   $("restartBtn").onclick = function () { location.reload(); };
 
   function enableControls() {
-    ["runBtn", "resetBtn", "scene", "fireBtn", "uiBtn", "luaRun", "placeFile"].forEach(function (id) { $(id).disabled = false; });
-    Array.prototype.forEach.call(document.querySelectorAll("#mapList button"), function (b) { b.disabled = false; });
+    ["runBtn", "resetBtn", "scene", "fireBtn", "uiBtn", "luaRun", "placeFile", "placeUrlBtn", "placeXmlBtn"].forEach(function (id) { $(id).disabled = false; });
+    Array.prototype.forEach.call(document.querySelectorAll("#mapList button, #ghPlaceList button"), function (b) { b.disabled = false; });
     $("soloBtn").disabled = !hasCI("/content", ["fonts", "character.rbxm"]);
   }
 
   function updateContentInfo() {
-    $("ciSource").textContent = bundledLabel || (hasUserContent ? "Placeholders plus your files" : "Built-in placeholders only");
+    var sources = [];
+    if (githubContent.length) sources.push(githubContentLabel);
+    if (pickedFromInputs().files.length) sources.push("local files");
+    $("ciSource").textContent = sources.length ? sources.join(" + ") : (bundledLabel || "Built-in placeholders only");
     var n = 0;
     (function walk(d) { M.FS.readdir(d).forEach(function (e) {
       if (e === "." || e === "..") return;
@@ -769,8 +1193,9 @@ print("dropped 5 bricks")</textarea>
     }); })("/content");
     $("ciFiles").textContent = n + " files in the engine's content folder";
     var font = $("ciFont");
-    var fontFromUser = (hasUserContent && pickedFromInputsHasFont()) || !!bundledLabel;
-    font.textContent = fontFromUser ? "Yours (comics.fnt)" : "Stand-in bitmap font";
+    var fontFromGh = githubContent.some(function (f) { return f.parts[f.parts.length - 1].toLowerCase() === "comics.fnt"; });
+    var fontFromUser = (hasUserContent && (pickedFromInputsHasFont() || fontFromGh)) || !!bundledLabel;
+    font.textContent = fontFromGh ? "maximumadhd github (comics.fnt)" : (fontFromUser ? "Yours (comics.fnt)" : "Stand-in bitmap font");
     font.className = fontFromUser ? "ok" : "";
     var ch = hasCI("/content", ["fonts", "character.rbxm"]);
     $("ciChar").textContent = ch ? "Available, Play Solo enabled" : "Not provided";
@@ -1015,6 +1440,7 @@ print("dropped 5 bricks")</textarea>
 
   /* ---------- boot ---------- */
   loadMapList();
+  updatePickedNote();
   prefetch().then(function () {
     indexKnown();
     $("start").disabled = false;
