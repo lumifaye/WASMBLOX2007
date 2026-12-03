@@ -112,6 +112,7 @@ public:
 	void reset() { setRunState(RS_NORMAL); }
 
 	void endRunThread(bool join);
+	bool stepOne(std::shared_ptr<DataModel> dataModel, double now);
 
 	void raiseHeartbeat(float time, float step);
 	void raiseStepped(float time, float step);
