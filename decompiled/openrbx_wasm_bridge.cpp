@@ -1,0 +1,781 @@
+// reconstructed c++20 browser bridge translation unit from openrbx.wasm
+// paired against upstream gplv3 OpenRBX-org/OpenRBX (commit bedc488)
+// license: gnu general public license v3.0 (gplv3), matching upstream OpenRBX
+
+#include "appdraw/AdornG3D.h"
+#include "network/API.h"
+#include "network/Player.h"
+#include "network/Players.h"
+#include "rbxview/View.h"
+#include "rbxview/ViewBase.h"
+#include "renderlib/Mesh.h"
+#include "script/ScriptContext.h"
+#include "security/SecurityContext.h"
+#include "util/ContentProvider.h"
+#include "util/FrameInterpolator.h"
+#include "util/IMetric.h"
+#include "util/Profiling.h"
+#include "util/RunStateOwner.h"
+#include "util/Sound.h"
+#include "util/Timer.h"
+#include "util/UIEvent.h"
+#include "util/UserInputBase.h"
+#include "util/standardout.h"
+#include "v8datamodel/Camera.h"
+#include "v8datamodel/Commands.h"
+#include "v8datamodel/DataModel.h"
+#include "v8datamodel/DocumentVerbs.h"
+#include "v8datamodel/TimeState.h"
+#include "v8datamodel/UserController.h"
+#include "v8datamodel/Workspace.h"
+#include "v8datamodel/factoryregistration.h"
+#include "v8tree/Verb.h"
+
+#include <G3D/GImage.h>
+#include <G3D/Rect2D.h>
+#include <G3D/Vector2.h>
+#include <G3D/Vector2int16.h>
+#include <GL/osmesa.h>
+#include <GLG3D/GWindow.h>
+#include <GLG3D/RenderDevice.h>
+#include <emscripten/emscripten.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <exception>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+// forwards RBX::StandardOut messages to browser stderr so openrbx.js printErr routes them to the ui log.
+// matches vtable @ 645624 and prefix table @ 645760 ("", "[info] ", "[warn] ", "[error] ").
+class LogForwarder : public RBX::Listener<RBX::StandardOut, RBX::StandardOutMessage>
+{
+public:
+	void onEvent(const RBX::StandardOut*, RBX::StandardOutMessage message) override
+	{
+		static const char* const kPrefixes[4] = {"", "[info] ", "[warn] ", "[error] "};
+		const unsigned idx = static_cast<unsigned>(message.type);
+		const char* prefix = idx < 4 ? kPrefixes[idx] : "";
+		std::fprintf(stderr, "%s%s\n", prefix, message.message.c_str());
+	}
+};
+
+// tracks browser mouse coordinates and a 512-entry sdl key table inside State (offset +44, size 548 bytes).
+// matches vtable @ 645456 (functions 14384..14386).
+class WebUserInput : public RBX::UserInputBase
+{
+public:
+	G3D::Vector2 mousePos{0.0f, 0.0f};
+	int reserved = 0;
+	bool keys[512]{};
+
+	G3D::Vector2 getCursorPosition() override { return mousePos; }
+
+	void setWrapMode(WrapMode) override {}
+
+	WrapMode getWrapMode() const override { return WRAP_AUTO; }
+
+	void centerCursor() override {}
+
+	bool keyDown(SDLKey key) const override
+	{
+		const unsigned code = static_cast<unsigned>(key);
+		return code < 512 && keys[code];
+	}
+
+	void setKeyState(SDLKey key, bool down) override
+	{
+		const unsigned code = static_cast<unsigned>(key);
+		if (code < 512) {
+			keys[code] = down;
+		}
+	}
+};
+
+// stub metric provider passed to RBX::DataModel::renderPass2d (State offset +592).
+// matches vtable @ 645540 (shares empty string stub f_dfu @ 14355).
+class WebMetric : public RBX::IMetric
+{
+public:
+	std::string getMetric(const std::string&) const override { return std::string(); }
+};
+
+// offscreen Mesa-6.5 OSMesa G3D::GWindow target backed by an rgba8 G3D::GImage (52 bytes).
+// matches vtable @ 645784 (functions 14359, 14390..14398).
+class WebWindow : public G3D::GWindow
+{
+public:
+	OSMesaContext ctx = nullptr;
+	G3D::GImage image;
+
+	WebWindow(int w, int h) : image(w, h, 4)
+	{
+		ctx = OSMesaCreateContext(OSMESA_RGBA, nullptr);
+		if (!ctx) {
+			throw std::runtime_error("OSMesaCreateContext failed");
+		}
+	}
+
+	~WebWindow() override
+	{
+		if (ctx) {
+			OSMesaDestroyContext(ctx);
+			ctx = nullptr;
+		}
+	}
+
+	void reallyMakeCurrent() const override
+	{
+		if (!OSMesaMakeCurrent(ctx, image.byte(), GL_UNSIGNED_BYTE, image.width, image.height)) {
+			throw std::runtime_error("OSMesaMakeCurrent failed");
+		}
+	}
+
+	void getSettings(G3D::GWindow::Settings& settings) const override
+	{
+		settings = G3D::GWindow::Settings();
+		settings.width = image.width;
+		settings.height = image.height;
+		settings.rgbBits = 8;
+		settings.alphaBits = 8;
+		settings.depthBits = 16;
+		settings.stencilBits = 8;
+	}
+
+	int width() const override { return image.width; }
+
+	int height() const override { return image.height; }
+
+	G3D::Rect2D dimensions() const override
+	{
+		return G3D::Rect2D::xywh(0.0f, 0.0f, static_cast<float>(image.width), static_cast<float>(image.height));
+	}
+
+	void setDimensions(const G3D::Rect2D&) override {}
+
+	void setPosition(int, int) override {}
+
+	bool hasFocus() const override { return true; }
+
+	std::string getAPIVersion() const override { return "OSMesa"; }
+
+	std::string getAPIName() const override { return "OSMesa"; }
+
+	void setGammaRamp(const G3D::Array<G3D::uint16>&) override {}
+
+	void setCaption(const std::string&) override {}
+
+	int numJoysticks() const override { return 0; }
+
+	std::string joystickName(unsigned int) override { return std::string(); }
+
+	std::string caption() override { return "OpenRBX"; }
+
+	void swapGLBuffers() override {}
+
+	void notifyResize(int, int) override {}
+
+	void setRelativeMousePosition(double, double) override {}
+
+	void setRelativeMousePosition(const G3D::Vector2&) override {}
+
+	void getRelativeMouseState(G3D::Vector2& pos, G3D::uint8& buttons) const override
+	{
+		pos = G3D::Vector2(0.0f, 0.0f);
+		buttons = 0;
+	}
+
+	void getRelativeMouseState(int& x, int& y, G3D::uint8& buttons) const override
+	{
+		x = 0;
+		y = 0;
+		buttons = 0;
+	}
+
+	void getRelativeMouseState(double& x, double& y, G3D::uint8& buttons) const override
+	{
+		x = 0.0;
+		y = 0.0;
+		buttons = 0;
+	}
+
+	void getJoystickState(unsigned int, G3D::Array<float>& axis, G3D::Array<bool>& button) override
+	{
+		axis.clear();
+		button.clear();
+	}
+
+	void setInputCapture(bool) override {}
+
+	bool inputCapture() const override { return false; }
+
+	void setMouseVisible(bool) override {}
+
+	bool mouseVisible() const override { return false; }
+};
+
+// forwards top-bar shell verbs ("Exit", "ToggleFullScreen", "Help", "TogglePlayMode",
+// "ToggleToolbox", "LockPlayMode", "ReportAbuse") to Module.onVerb in javascript.
+// matches vtable @ 645996 and EM_ASM @ 756024 (functions 14365, 14399..14401).
+class ShellVerb : public RBX::Verb
+{
+	std::string verbName;
+	bool enabled;
+
+public:
+	ShellVerb(RBX::VerbContainer* container, const char* name, bool isEnabled)
+		: RBX::Verb(container, std::string(name)), verbName(name), enabled(isEnabled)
+	{
+	}
+
+	bool isEnabled() const override { return enabled; }
+
+	bool isChecked() const override { return false; }
+
+	void doIt(RBX::IDataState*) override
+	{
+		EM_ASM({ if (Module.onVerb) Module.onVerb(UTF8ToString($0)); }, verbName.c_str());
+	}
+};
+
+// 624-byte engine singleton stored at 841208 (g_state).
+struct State
+{
+	std::shared_ptr<RBX::DataModel> dataModel;               // +0
+	std::vector<std::unique_ptr<RBX::Verb>> extraVerbs;      // +8
+	std::unique_ptr<RBX::DocumentVerbs> documentVerbs;       // +20
+	std::unique_ptr<WebWindow> window;                       // +24
+	std::unique_ptr<G3D::RenderDevice> renderDevice;         // +28
+	std::unique_ptr<RBX::AdornG3D> adorn;                    // +32
+	std::unique_ptr<RBX::View::View> view;                   // +36
+	std::unique_ptr<LogForwarder> logForwarder;              // +40
+	WebUserInput input;                                      // +44  (548 bytes)
+	WebMetric metric;                                        // +592 (4 bytes + 4-byte align)
+	double nextStepTime = 0.0;                               // +600
+	int totalSteps = 0;                                      // +608
+	bool hideGui = false;                                    // +612
+	int width = 0;                                           // +616
+	int height = 0;                                          // +620
+};
+
+State* g_state = nullptr;            // @ 841208
+double g_perfStepMs = 0.0;           // @ 841216
+double g_perfStepsPerFrame = 0.0;    // @ 841224
+double g_perfRenderMs = 0.0;         // @ 841232
+double g_perfFlipMs = 0.0;           // @ 841240
+
+void logError(const char* context, const std::exception& e)
+{
+	std::fprintf(stderr, "[error] %s: %s\n", context, e.what());
+}
+
+RBX::Verb* findVerb(RBX::DataModel* dm, const char* name)
+{
+	if (!dm || !name) {
+		return nullptr;
+	}
+	const std::string key(name);
+	if (RBX::Verb* v = dm->getVerb(key)) {
+		return v;
+	}
+	if (RBX::Workspace* ws = dm->getWorkspace()) {
+		return ws->getVerb(key);
+	}
+	return nullptr;
+}
+
+double nowSeconds()
+{
+	// matches f_tuc() (@ 2593): monotonic seconds from G3D::System::time() / RBX timer.
+	return G3D::System::time();
+}
+
+} // namespace
+
+extern "C" {
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_init(int width, int height, const char* contentPath)
+{
+	if (g_state) {
+		return 0;
+	}
+
+	try {
+		RBX::Profiling::init(true);
+		static RBX::FactoryRegistrator s_factoryRegistrator;
+		(void) s_factoryRegistrator;
+
+		// disable openal audio and high-poly bevel meshes on single-threaded OSMesa.
+		RBX::Soundscape::SoundService::soundDisabled = true;
+		RBX::ViewBase::enableBevels(false);
+		RBX::Network::API::init("0, 3, 676, 0");
+
+		if (contentPath && contentPath[0] != '\0') {
+			RBX::ContentProvider::singleton().setAssetFolder(contentPath);
+		}
+
+		g_state = new State();
+		g_state->width = width;
+		g_state->height = height;
+
+		g_state->logForwarder = std::make_unique<LogForwarder>();
+		if (std::shared_ptr<RBX::StandardOut> out = RBX::StandardOut::singleton()) {
+			RBX::startListening<RBX::StandardOut, RBX::StandardOutMessage>(out.get(), g_state->logForwarder.get());
+		}
+
+		g_state->window = std::make_unique<WebWindow>(width, height);
+		g_state->window->makeCurrent();
+
+		RBX::Render::Mesh::makeVAR();
+		RBX::Render::Mesh::varDirty = true;
+
+		g_state->renderDevice = std::make_unique<G3D::RenderDevice>();
+		g_state->renderDevice->init(g_state->window.get(), nullptr);
+
+		// 10 mib texture cache for 2d gui + adorn textures.
+		g_state->adorn = std::make_unique<RBX::AdornG3D>(g_state->renderDevice.get(), 10 * 1024 * 1024);
+
+		g_state->dataModel = RBX::DataModel::createDataModel();
+		g_state->view = std::make_unique<RBX::View::View>(g_state->dataModel);
+
+		{
+			RBX::DataModel::Lock lock(g_state->dataModel);
+			RBX::Workspace* workspace = g_state->dataModel->getWorkspace();
+
+			// optional /verbs.txt override in memfs; defaults to all 10 camera commands.
+			std::string enabledVerbs = "fixed panleft panright tiltup tiltdown zoomin zoomout center extents modelview";
+			if (std::FILE* vf = std::fopen("/verbs.txt", "r")) {
+				char buf[256]{};
+				std::fread(buf, 1, sizeof(buf) - 1, vf);
+				std::fclose(vf);
+				enabledVerbs = buf;
+			}
+
+			auto hasToken = [&enabledVerbs](const char* token) {
+				return enabledVerbs.find(token) != std::string::npos;
+			};
+
+			if (hasToken("fixed")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::FixedCameraCommand>(workspace));
+			}
+			if (hasToken("panleft")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraPanLeftCommand>(workspace));
+			}
+			if (hasToken("panright")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraPanRightCommand>(workspace));
+			}
+			if (hasToken("tiltup")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraTiltUpCommand>(workspace));
+			}
+			if (hasToken("tiltdown")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraTiltDownCommand>(workspace));
+			}
+			if (hasToken("zoomin")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomInCommand>(workspace));
+			}
+			if (hasToken("zoomout")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomOutCommand>(workspace));
+			}
+			if (hasToken("center")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraCenterCommand>(workspace));
+			}
+			if (hasToken("extents")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomExtentsCommand>(workspace));
+			}
+			if (hasToken("modelview")) {
+				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraModelViewCommand>(workspace));
+			}
+
+			g_state->documentVerbs = std::make_unique<RBX::DocumentVerbs>(g_state->dataModel.get());
+
+			RBX::DataModel* dm = g_state->dataModel.get();
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "Exit", true));
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ToggleFullScreen", true));
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "Help", true));
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "TogglePlayMode", true));
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ToggleToolbox", true));
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "LockPlayMode", true));
+			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ReportAbuse", false));
+
+			g_state->dataModel->buildGui(g_state->adorn.get());
+			g_state->dataModel->create<RBX::ControllerService>()->setHardwareDevice(&g_state->input);
+		}
+
+		g_state->nextStepTime = nowSeconds();
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_init", e);
+		return -1;
+	}
+	catch (...) {
+		std::fwrite("[error] rbx_init: unknown exception\n", 1, 36, stderr);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+std::uint8_t* rbx_frame()
+{
+	if (!g_state) {
+		return nullptr;
+	}
+
+	try {
+		const double t0 = nowSeconds();
+		const int stepsBefore = g_state->totalSteps;
+
+		RBX::RunService* runService = g_state->dataModel->find<RBX::RunService>();
+		if (runService && runService->isRunState()) {
+			// run up to 4 fixed-dt physics/heartbeat steps per animation frame, clamping >250 ms lag spikes.
+			for (int i = 0; i < 4; ++i) {
+				const double now = nowSeconds();
+				if (now < g_state->nextStepTime) {
+					break;
+				}
+				if (now - g_state->nextStepTime > 0.25) {
+					g_state->nextStepTime = now;
+				}
+				if (!runService->stepOne(g_state->dataModel, g_state->nextStepTime)) {
+					break;
+				}
+				g_state->nextStepTime += static_cast<double>(runService->getPeriod());
+				++g_state->totalSteps;
+			}
+		}
+		else {
+			g_state->nextStepTime = nowSeconds();
+		}
+
+		const double t1 = nowSeconds();
+
+		{
+			RBX::DataModel::Lock lock(g_state->dataModel);
+			g_state->dataModel->timeState->fpsStopwatch.tick();
+			g_state->dataModel->timeState->fpsStopwatch.tock();
+
+			if (RBX::RunService* rs = g_state->dataModel->find<RBX::RunService>()) {
+				RBX::FrameInterpolator::beginRender(rs->getStepCount(), rs->getStepTime(), rs->getPeriod());
+			}
+
+			G3D::RenderDevice* rd = g_state->renderDevice.get();
+			rd->pushState();
+			try {
+				g_state->view->render(rd);
+				g_state->dataModel->renderPass3dAdorn(g_state->adorn.get());
+
+				if (!g_state->hideGui) {
+					rd->push2D();
+					try {
+						g_state->dataModel->renderPass2d(g_state->adorn.get(), &g_state->metric);
+						rd->pop2D();
+					}
+					catch (const std::exception& e) {
+						logError("2D GUI disabled", e);
+						g_state->hideGui = true;
+						rd->pop2D();
+					}
+				}
+			}
+			catch (...) {
+				rd->popState();
+				RBX::FrameInterpolator::endRender();
+				throw;
+			}
+
+			rd->popState();
+			RBX::FrameInterpolator::endRender();
+		}
+
+		const double t2 = nowSeconds();
+
+		G3D::GImage& img = g_state->window->image;
+		std::uint8_t* pixels = img.byte();
+		G3D::GImage::flipRGBAVertical(pixels, pixels, img.width, img.height);
+
+		// force alpha = 255 across the rgba buffer so canvas putImageData stays opaque.
+		const int byteCount = img.width * img.height * 4;
+		for (int i = 3; i < byteCount; i += 4) {
+			pixels[i] = 255;
+		}
+
+		const double t3 = nowSeconds();
+		const double stepsThisFrame = static_cast<double>(g_state->totalSteps - stepsBefore);
+
+		g_perfStepMs += ((t1 - t0) - g_perfStepMs) * 0.1;
+		g_perfRenderMs += ((t2 - t1) - g_perfRenderMs) * 0.1;
+		g_perfFlipMs += ((t3 - t2) - g_perfFlipMs) * 0.1;
+		g_perfStepsPerFrame += (stepsThisFrame - g_perfStepsPerFrame) * 0.1;
+
+		return pixels;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_frame", e);
+		return nullptr;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_show_gui(int show)
+{
+	if (g_state) {
+		g_state->hideGui = (show == 0);
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+double rbx_perf(int metric)
+{
+	switch (metric) {
+	case 0:
+		return g_perfStepMs;
+	case 1:
+		return g_perfRenderMs;
+	case 2:
+		return g_perfFlipMs;
+	case 3:
+		return g_perfStepsPerFrame;
+	default:
+		return 0.0;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_verb_state(const char* name)
+{
+	if (!name || !g_state) {
+		return 0;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::Verb* verb = findVerb(g_state->dataModel.get(), name);
+		if (!verb) {
+			return 0;
+		}
+		int mask = verb->isEnabled() ? 3 : 1;
+		if (verb->isChecked()) {
+			mask |= 4;
+		}
+		return mask;
+	}
+	catch (...) {
+		return 0;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_do_verb(const char* name)
+{
+	if (!name || !g_state) {
+		return 0;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::Verb* verb = findVerb(g_state->dataModel.get(), name);
+		if (!verb || !verb->isEnabled()) {
+			return 0;
+		}
+		verb->doIt(g_state->dataModel.get());
+		return 1;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_do_verb", e);
+		return 0;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_width()
+{
+	return g_state ? g_state->width : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_height()
+{
+	return g_state ? g_state->height : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_run_lua(const char* source, const char* chunkName)
+{
+	if (!g_state || !source) {
+		return -1;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::ScriptContext* sc = g_state->dataModel->create<RBX::ScriptContext>();
+		sc->executeInNewThread(
+			RBX::Security::TrustedWebService, source, (chunkName && chunkName[0] != '\0') ? chunkName : "script"
+		);
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_run_lua", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_load_place(const char* path)
+{
+	if (!g_state || !path) {
+		return -1;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		g_state->dataModel->loadContent(RBX::ContentId::fromAssets(path));
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_load_place", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_set_running(int running)
+{
+	if (!g_state) {
+		return -1;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::RunService* rs = g_state->dataModel->create<RBX::RunService>();
+		if (running) {
+			rs->run();
+			g_state->nextStepTime = nowSeconds();
+		}
+		else {
+			rs->pause();
+		}
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_set_running", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_is_running()
+{
+	if (!g_state) {
+		return 0;
+	}
+	RBX::DataModel::Lock lock(g_state->dataModel);
+	RBX::RunService* rs = g_state->dataModel->find<RBX::RunService>();
+	return (rs && rs->isRunState()) ? 1 : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_play_solo()
+{
+	if (!g_state) {
+		return -1;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::Security::Impersonator impersonate(RBX::Security::TrustedWebService);
+
+		RBX::Network::Players* players = g_state->dataModel->create<RBX::Network::Players>();
+		RBX::Network::Player* player = players->getLocalPlayer();
+		if (!player) {
+			players->createLocalPlayer(0);
+			player = players->getLocalPlayer();
+		}
+		if (player) {
+			player->loadCharacter();
+		}
+
+		RBX::RunService* rs = g_state->dataModel->create<RBX::RunService>();
+		if (!rs->isRunState()) {
+			rs->run();
+			g_state->nextStepTime = nowSeconds();
+		}
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_play_solo", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_mouse(int eventType, int x, int y)
+{
+	if (!g_state) {
+		return;
+	}
+	g_state->input.mousePos = G3D::Vector2(static_cast<float>(x), static_cast<float>(y));
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::UIEvent ev(
+			&g_state->input,
+			static_cast<RBX::UIEvent::EventType>(eventType),
+			G3D::Vector2int16(static_cast<G3D::int16>(x), static_cast<G3D::int16>(y)),
+			G3D::Vector2int16(static_cast<G3D::int16>(g_state->width), static_cast<G3D::int16>(g_state->height))
+		);
+		g_state->dataModel->processGui(ev);
+	}
+	catch (...) {
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_mouse_delta(int dx, int dy)
+{
+	if (!g_state) {
+		return;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		if (RBX::Workspace* ws = g_state->dataModel->getWorkspace()) {
+			if (RBX::Camera* cam = ws->getCamera()) {
+				cam->tiltRadians(static_cast<float>(dy) * -0.005236f);
+				cam->panRadians(static_cast<float>(dx) * -0.006981f);
+			}
+		}
+		RBX::UIEvent ev(
+			&g_state->input,
+			RBX::UIEvent::MOUSE_DELTA,
+			G3D::Vector2int16(
+				static_cast<G3D::int16>(g_state->input.mousePos.x), static_cast<G3D::int16>(g_state->input.mousePos.y)
+			),
+			G3D::Vector2int16(static_cast<G3D::int16>(g_state->width), static_cast<G3D::int16>(g_state->height))
+		);
+		ev.mouseDelta = G3D::Vector2int16(static_cast<G3D::int16>(dx), static_cast<G3D::int16>(dy));
+		g_state->dataModel->processGui(ev);
+	}
+	catch (...) {
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_key(int keyCode, int down, int modCode)
+{
+	if (!g_state) {
+		return;
+	}
+	g_state->input.setKeyState(static_cast<SDLKey>(keyCode), down != 0);
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::UIEvent ev(
+			&g_state->input,
+			down ? RBX::UIEvent::KEY_DOWN : RBX::UIEvent::KEY_UP,
+			static_cast<SDLKey>(keyCode),
+			static_cast<SDLMod>(modCode)
+		);
+		g_state->dataModel->processGui(ev);
+	}
+	catch (...) {
+	}
+}
+
+} // extern "C"
