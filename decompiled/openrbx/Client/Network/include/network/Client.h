@@ -1,0 +1,51 @@
+#ifndef NETWORK_CLIENT_H
+#define NETWORK_CLIENT_H
+
+#include "network/Replicator.h"
+#include "reflection/signal.h"
+#include "util/Events.h"
+#include "v8tree/Service.h"
+
+#include <RakNetTypes.h>
+#include <string>
+
+namespace RBX {
+
+class Instance;
+
+namespace Network {
+
+extern char sClient[];
+
+class Client : public DescribedCreatable<Client, Peer, sClient>,
+			   public Service,
+			   public Listener<ServiceProvider, Closing>
+{
+	SystemAddress serverId;
+
+public:
+	Client();
+	~Client() override;
+
+	static Reflection::SignalDesc<Client, void(std::string, std::shared_ptr<Instance>)> event_ConnectionAccepted;
+	static Reflection::SignalDesc<Client, void(std::string, int)> event_ConnectionFailed;
+	static Reflection::SignalDesc<Client, void(std::string)> event_ConnectionRejected;
+
+	void connect(std::string server, int serverPort, int clientPort, int threadSleepTime);
+	void disconnect(int blockDuration);
+
+	PluginReceiveResult OnReceive(RakPeerInterface* peer, Packet* packet) override;
+
+	XmlElement* write() override { return nullptr; }
+
+	static bool clientIsPresent(const Instance* context, bool testInDatamodel);
+
+protected:
+	void onServiceProvider(const ServiceProvider* oldProvider, const ServiceProvider* newProvider) override;
+	void onEvent(const ServiceProvider* source, Closing event) override;
+};
+
+} // namespace Network
+} // namespace RBX
+
+#endif // NETWORK_CLIENT_H

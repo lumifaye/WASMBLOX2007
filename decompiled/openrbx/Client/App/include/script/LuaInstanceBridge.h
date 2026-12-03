@@ -1,0 +1,69 @@
+#ifndef SCRIPT_LUAINSTANCEBRIDGE_H
+#define SCRIPT_LUAINSTANCEBRIDGE_H
+
+#include "lua/LuaBridge.h"
+#include "reflection/reflection.h"
+#include "v8tree/Instance.h"
+
+#include <memory>
+
+struct lua_State;
+
+namespace RBX::Lua {
+
+template <>
+inline int Bridge<std::shared_ptr<Reflection::DescribedBase>, 0>::on_tostring(
+	const std::shared_ptr<Reflection::DescribedBase>& value, lua_State* L
+)
+{
+	if (Instance* instance = dynamic_cast<Instance*>(value.get())) {
+		lua_pushstring(L, instance->getName().c_str());
+	}
+	else {
+		lua_pushstring(L, Reflection::ClassDescriptor::rootDescriptor().name.toString().c_str());
+	}
+	return 1;
+}
+
+template <>
+int Bridge<std::shared_ptr<Reflection::DescribedBase>, 0>::on_index(
+	const std::shared_ptr<Reflection::DescribedBase>& value, const char* name, lua_State* L
+);
+
+template <>
+void Bridge<std::shared_ptr<Reflection::DescribedBase>, 0>::on_newindex(
+	std::shared_ptr<Reflection::DescribedBase>& value, const char* name, lua_State* L
+);
+
+void newweaktable(lua_State* L, const char* mode);
+
+template <class T>
+void SharedPtrBridge<T>::registerClassLibrary(lua_State* L)
+{
+	lua_pushlightuserdata(L, (void*) push);
+	newweaktable(L, "v");
+	lua_rawset(L, LUA_REGISTRYINDEX);
+}
+
+class ObjectBridge : public SharedPtrBridge<Reflection::DescribedBase>
+{
+public:
+	static int callMemberFunction(lua_State* L);
+
+	static void registerInstanceClassLibrary(lua_State* L)
+	{
+		luaL_register(L, "Instance", classLibrary);
+		lua_pop(L, 1);
+	}
+
+	static int newInstance(lua_State* L);
+
+	static std::shared_ptr<Instance> getInstance(lua_State* L, unsigned int index);
+
+private:
+	static const luaL_Reg classLibrary[];
+};
+
+} // namespace RBX::Lua
+
+#endif // SCRIPT_LUAINSTANCEBRIDGE_H
