@@ -28,6 +28,7 @@
 
 #include <string>
 #include "G3D/platform.h"
+#include <cstdlib>
 
 #ifdef G3D_WIN32
 // conditional expression is constant
@@ -123,7 +124,11 @@ namespace _internal {
             #endif
         #else
             // GCC on Windows
-            #define rawBreak() __asm__ __volatile__ ( "int $3" ); 
+            #ifdef __wasm__
+                #define rawBreak() __builtin_trap();
+            #else
+                #define rawBreak() __asm__ __volatile__ ( "int $3" );
+            #endif 
         #endif
     #else
         #define rawBreak() DebugStr("\pG3D: Invoking breakpoint in debugger."); /* XCode must be set to break on Debugger()/DebugStr() */
