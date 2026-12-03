@@ -65,9 +65,15 @@ private:
 	static G3D::VAR normalVAR;
 	static G3D::VAR texCoordVAR;
 	static G3D::VAR tangentVAR;
+#ifdef __EMSCRIPTEN__
+public:
+#endif
 	static bool varDirty;
 
 	static void makeVAR();
+#ifdef __EMSCRIPTEN__
+private:
+#endif
 
 	static void computeAABounds(
 		const std::vector<G3D::ReferenceCountedPointer<Chunk>>& chunkArray, G3D::Vector3& lo, G3D::Vector3& hi
