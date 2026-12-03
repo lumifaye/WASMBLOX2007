@@ -1,5 +1,5 @@
-// reconstructed c++20 browser bridge translation unit from openrbx.wasm
-// paired against upstream gplv3 OpenRBX-org/OpenRBX (commit bedc488)
+// reconstructed c++ browser bridge translation unit from openrbx.wasm
+// paired against upstream gplv3 OpenRBX-org/OpenRBX (commit 4c44c24)
 // license: gnu general public license v3.0 (gplv3), matching upstream OpenRBX
 
 #include "appdraw/AdornG3D.h"
@@ -7,7 +7,7 @@
 #include "network/Player.h"
 #include "network/Players.h"
 #include "rbxview/View.h"
-#include "rbxview/ViewBase.h"
+#include "ViewBase.h"
 #include "renderlib/Mesh.h"
 #include "script/ScriptContext.h"
 #include "security/SecurityContext.h"
@@ -28,7 +28,20 @@
 #include "v8datamodel/TimeState.h"
 #include "v8datamodel/UserController.h"
 #include "v8datamodel/Workspace.h"
+#include "script/Script.h"
+#include "v8datamodel/Accoutrement.h"
+#include "v8datamodel/DebugSettings.h"
+#include "v8datamodel/Decal.h"
+#include "v8datamodel/GameSettings.h"
+#include "v8datamodel/GlobalSettings.h"
+#include "v8datamodel/ModelInstance.h"
+#include "v8datamodel/PartInstance.h"
+#include "v8datamodel/Selection.h"
+#include "v8datamodel/Team.h"
+#include "v8datamodel/Visit.h"
+#include "v8datamodel/custommesh.h"
 #include "v8datamodel/factoryregistration.h"
+#include "v8tree/Service.h"
 #include "v8tree/Verb.h"
 
 #include <G3D/GImage.h>
@@ -51,7 +64,7 @@
 
 namespace {
 
-// forwards RBX::StandardOut messages to browser stderr so openrbx.js printErr routes them to the ui log.
+// forwards RBX::StandardOut messages to browser stdout so openrbx.js Module.print routes them to engineLine.
 // matches vtable @ 645624 and prefix table @ 645760 ("", "[info] ", "[warn] ", "[error] ").
 class LogForwarder : public RBX::Listener<RBX::StandardOut, RBX::StandardOutMessage>
 {
@@ -61,7 +74,8 @@ public:
 		static const char* const kPrefixes[4] = {"", "[info] ", "[warn] ", "[error] "};
 		const unsigned idx = static_cast<unsigned>(message.type);
 		const char* prefix = idx < 4 ? kPrefixes[idx] : "";
-		std::fprintf(stderr, "%s%s\n", prefix, message.message.c_str());
+		std::fprintf(stdout, "%s%s\n", prefix, message.message.c_str());
+		std::fflush(stdout);
 	}
 };
 
@@ -131,7 +145,7 @@ public:
 
 	void reallyMakeCurrent() const override
 	{
-		if (!OSMesaMakeCurrent(ctx, image.byte(), GL_UNSIGNED_BYTE, image.width, image.height)) {
+		if (!OSMesaMakeCurrent(ctx, const_cast<G3D::uint8*>(image.byte()), GL_UNSIGNED_BYTE, image.width, image.height)) {
 			throw std::runtime_error("OSMesaMakeCurrent failed");
 		}
 	}
@@ -271,7 +285,8 @@ double g_perfFlipMs = 0.0;           // @ 841240
 
 void logError(const char* context, const std::exception& e)
 {
-	std::fprintf(stderr, "[error] %s: %s\n", context, e.what());
+	std::fprintf(stdout, "[error] %s: %s\n", context, e.what());
+	std::fflush(stdout);
 }
 
 RBX::Verb* findVerb(RBX::DataModel* dm, const char* name)
@@ -292,7 +307,7 @@ RBX::Verb* findVerb(RBX::DataModel* dm, const char* name)
 double nowSeconds()
 {
 	// matches f_tuc() (@ 2593): monotonic seconds from G3D::System::time() / RBX timer.
-	return G3D::System::time();
+	return RBX::getRealTime();
 }
 
 } // namespace
@@ -313,7 +328,7 @@ int rbx_init(int width, int height, const char* contentPath)
 
 		// disable openal audio and high-poly bevel meshes on single-threaded OSMesa.
 		RBX::Soundscape::SoundService::soundDisabled = true;
-		RBX::ViewBase::enableBevels(false);
+		RBX::ViewBase::getShadowsEnabled() = false;
 		RBX::Network::API::init("0, 3, 676, 0");
 
 		if (contentPath && contentPath[0] != '\0') {
@@ -339,7 +354,7 @@ int rbx_init(int width, int height, const char* contentPath)
 		g_state->renderDevice->init(g_state->window.get(), nullptr);
 
 		// 10 mib texture cache for 2d gui + adorn textures.
-		g_state->adorn = std::make_unique<RBX::AdornG3D>(g_state->renderDevice.get(), 10 * 1024 * 1024);
+		g_state->adorn = std::make_unique<RBX::AdornG3D>(g_state->renderDevice.get());
 
 		g_state->dataModel = RBX::DataModel::createDataModel();
 		g_state->view = std::make_unique<RBX::View::View>(g_state->dataModel);
@@ -415,7 +430,8 @@ int rbx_init(int width, int height, const char* contentPath)
 		return -1;
 	}
 	catch (...) {
-		std::fwrite("[error] rbx_init: unknown exception\n", 1, 36, stderr);
+		std::fwrite("[error] rbx_init: unknown exception\n", 1, 36, stdout);
+		std::fflush(stdout);
 		return -1;
 	}
 }
@@ -428,7 +444,7 @@ std::uint8_t* rbx_frame()
 	}
 
 	try {
-		const double t0 = nowSeconds();
+		const double t0 = emscripten_get_now();
 		const int stepsBefore = g_state->totalSteps;
 
 		RBX::RunService* runService = g_state->dataModel->find<RBX::RunService>();
@@ -453,7 +469,7 @@ std::uint8_t* rbx_frame()
 			g_state->nextStepTime = nowSeconds();
 		}
 
-		const double t1 = nowSeconds();
+		const double t1 = emscripten_get_now();
 
 		{
 			RBX::DataModel::Lock lock(g_state->dataModel);
@@ -467,7 +483,9 @@ std::uint8_t* rbx_frame()
 			G3D::RenderDevice* rd = g_state->renderDevice.get();
 			rd->pushState();
 			try {
+				g_state->view->updateSettings(100.0f, 100.0f, false, 20.0f);
 				g_state->view->render(rd);
+				glMatrixMode(GL_MODELVIEW);
 				g_state->dataModel->renderPass3dAdorn(g_state->adorn.get());
 
 				if (!g_state->hideGui) {
@@ -493,7 +511,7 @@ std::uint8_t* rbx_frame()
 			RBX::FrameInterpolator::endRender();
 		}
 
-		const double t2 = nowSeconds();
+		const double t2 = emscripten_get_now();
 
 		G3D::GImage& img = g_state->window->image;
 		std::uint8_t* pixels = img.byte();
@@ -505,7 +523,7 @@ std::uint8_t* rbx_frame()
 			pixels[i] = 255;
 		}
 
-		const double t3 = nowSeconds();
+		const double t3 = emscripten_get_now();
 		const double stepsThisFrame = static_cast<double>(g_state->totalSteps - stepsBefore);
 
 		g_perfStepMs += ((t1 - t0) - g_perfStepMs) * 0.1;
@@ -630,7 +648,7 @@ int rbx_load_place(const char* path)
 	}
 	try {
 		RBX::DataModel::Lock lock(g_state->dataModel);
-		g_state->dataModel->loadContent(RBX::ContentId::fromAssets(path));
+		g_state->dataModel->loadContent(RBX::ContentId::fromFile(path));
 		return 0;
 	}
 	catch (const std::exception& e) {
@@ -779,3 +797,54 @@ void rbx_key(int keyCode, int down, int modCode)
 }
 
 } // extern "C"
+
+// Explicit template instantiations ensuring all creatable Instance/Service factories register at startup
+// (mirrors Client/qt/FactoryRegistration.cpp and WebService/WebService.cpp in OpenRBX 4c44c24).
+template void RBX::Name::callDoDeclare<RBX::Soundscape::sSoundService>();
+template const RBX::Name& RBX::Name::doDeclare<RBX::Soundscape::sSoundService>();
+template void RBX::Name::callDoDeclare<RBX::Soundscape::sSoundChannel>();
+template const RBX::Name& RBX::Name::doDeclare<RBX::Soundscape::sSoundChannel>();
+
+template const RBX::FactoryProduct<RBX::ModelInstance, RBX::PVInstance, RBX::sModel>::Creator
+	RBX::FactoryProduct<RBX::ModelInstance, RBX::PVInstance, RBX::sModel>::creator;
+template const RBX::FactoryProduct<RBX::Selection, RBX::Instance, RBX::sSelection>::Creator
+	RBX::FactoryProduct<RBX::Selection, RBX::Instance, RBX::sSelection>::creator;
+template const RBX::FactoryProduct<RBX::RunService, RBX::Instance, RBX::sRunService>::Creator
+	RBX::FactoryProduct<RBX::RunService, RBX::Instance, RBX::sRunService>::creator;
+template const RBX::FactoryProduct<RBX::ScriptContext, RBX::Instance, RBX::sScriptContext>::Creator
+	RBX::FactoryProduct<RBX::ScriptContext, RBX::Instance, RBX::sScriptContext>::creator;
+template const RBX::FactoryProduct<RBX::Script, RBX::Instance, RBX::sScript>::Creator
+	RBX::FactoryProduct<RBX::Script, RBX::Instance, RBX::sScript>::creator;
+template const RBX::FactoryProduct<RBX::LocalScript, RBX::Script, RBX::sLocalScript>::Creator
+	RBX::FactoryProduct<RBX::LocalScript, RBX::Script, RBX::sLocalScript>::creator;
+template const RBX::FactoryProduct<RBX::DebugSettings, RBX::GlobalSettings::Item, RBX::sDebugSettings>::Creator
+	RBX::FactoryProduct<RBX::DebugSettings, RBX::GlobalSettings::Item, RBX::sDebugSettings>::creator;
+template const RBX::FactoryProduct<RBX::GameSettings, RBX::GlobalSettings::Item, RBX::sGameSettings>::Creator
+	RBX::FactoryProduct<RBX::GameSettings, RBX::GlobalSettings::Item, RBX::sGameSettings>::creator;
+template const RBX::FactoryProduct<RBX::Team, RBX::Instance, RBX::sTeam>::Creator
+	RBX::FactoryProduct<RBX::Team, RBX::Instance, RBX::sTeam>::creator;
+template const RBX::FactoryProduct<RBX::Network::Player, RBX::Instance, RBX::Network::sPlayer>::Creator
+	RBX::FactoryProduct<RBX::Network::Player, RBX::Instance, RBX::Network::sPlayer>::creator;
+template const RBX::FactoryProduct<RBX::Decal, RBX::FaceInstance, RBX::sDecal>::Creator
+	RBX::FactoryProduct<RBX::Decal, RBX::FaceInstance, RBX::sDecal>::creator;
+template const RBX::FactoryProduct<RBX::Texture, RBX::Decal, RBX::sTexture>::Creator
+	RBX::FactoryProduct<RBX::Texture, RBX::Decal, RBX::sTexture>::creator;
+template const RBX::FactoryProduct<RBX::PartInstance, RBX::PVInstance, RBX::sPart>::Creator
+	RBX::FactoryProduct<RBX::PartInstance, RBX::PVInstance, RBX::sPart>::creator;
+template const RBX::FactoryProduct<RBX::SpecialShape, RBX::Instance, RBX::sSpecialShape>::Creator
+	RBX::FactoryProduct<RBX::SpecialShape, RBX::Instance, RBX::sSpecialShape>::creator;
+template const RBX::FactoryProduct<RBX::Accoutrement, RBX::Instance, RBX::sAccoutrement>::Creator
+	RBX::FactoryProduct<RBX::Accoutrement, RBX::Instance, RBX::sAccoutrement>::creator;
+template const RBX::FactoryProduct<RBX::Hat, RBX::Accoutrement, RBX::sHat>::Creator
+	RBX::FactoryProduct<RBX::Hat, RBX::Accoutrement, RBX::sHat>::creator;
+template const RBX::FactoryProduct<RBX::Soundscape::SoundChannel, RBX::Instance, RBX::Soundscape::sSoundChannel>::
+	Creator RBX::FactoryProduct<RBX::Soundscape::SoundChannel, RBX::Instance, RBX::Soundscape::sSoundChannel>::creator;
+template const RBX::FactoryProduct<RBX::Soundscape::SoundService, RBX::Instance, RBX::Soundscape::sSoundService>::
+	Creator RBX::FactoryProduct<RBX::Soundscape::SoundService, RBX::Instance, RBX::Soundscape::sSoundService>::creator;
+template const RBX::FactoryProduct<RBX::Camera, RBX::Instance, RBX::sCamera>::Creator
+	RBX::FactoryProduct<RBX::Camera, RBX::Instance, RBX::sCamera>::creator;
+template const RBX::FactoryProduct<RBX::ControllerService, RBX::Instance, RBX::sControllerService>::Creator
+	RBX::FactoryProduct<RBX::ControllerService, RBX::Instance, RBX::sControllerService>::creator;
+template const RBX::FactoryProduct<RBX::Visit, RBX::Instance, RBX::sVisit>::Creator
+	RBX::FactoryProduct<RBX::Visit, RBX::Instance, RBX::sVisit>::creator;
+template RBX::Soundscape::SoundService* RBX::ServiceProvider::create<RBX::Soundscape::SoundService>() const;
