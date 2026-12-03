@@ -35,7 +35,7 @@
 #elif __MINGW32__
     #define G3D_WIN32 
     #define G3D_MINGW32 
-#elif __linux__ 
+#elif defined(__linux__) || defined(__EMSCRIPTEN__) 
     #define G3D_LINUX
 #elif __APPLE__ 
     #define G3D_OSX
@@ -76,14 +76,14 @@
 #       error G3D only supports the gcc compiler on Linux.
 #   endif
 
-#   if !defined(__i386__) && !defined(__x86_64__)
+#   if !defined(__i386__) && !defined(__x86_64__) && !defined(__wasm__)
 #       error G3D only supports x86 machines on Linux.
 #   endif
 
 #   define G3D_DEPRECATED __attribute__((__deprecated__))
 
 #   ifndef __cdecl
-#       ifdef __x86_64__
+#       if defined(__x86_64__) || defined(__wasm__)
 #           define __cdecl
 #       else
 #           define __cdecl __attribute__((cdecl))
@@ -91,7 +91,7 @@
 #   endif
 
 #   ifndef __stdcall
-#       ifdef __x86_64__
+#       if defined(__x86_64__) || defined(__wasm__)
 #           define __stdcall
 #       else
 #           define __stdcall __attribute__((stdcall))
