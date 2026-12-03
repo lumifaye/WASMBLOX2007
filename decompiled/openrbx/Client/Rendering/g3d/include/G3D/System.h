@@ -324,6 +324,12 @@ private:
         return __rdtsc();
     }
 
+#elif defined(__wasm__)
+
+    inline uint64 System::getCycleCount() {
+        return (uint64)(getTick() * 1e9);
+    }
+
 #elif (defined(G3D_LINUX) || defined(G3D_MINGW32))
 
     inline uint64 System::getCycleCount() {
