@@ -1,0 +1,41 @@
+name: deploy github pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: setup pages
+        uses: actions/configure-pages@v5
+      - name: prepare static site
+        run: |
+          mkdir -p _site
+          cp index.html openrbx.js openrbx.wasm scenes.js .nojekyll _site/
+          if [ -f github-sources.js ]; then cp github-sources.js _site/; fi
+          cp -r content _site/content
+          if [ -d maps ]; then cp -r maps _site/maps; fi
+      - name: upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+      - name: deploy to github pages
+        id: deployment
+        uses: actions/deploy-pages@v4
