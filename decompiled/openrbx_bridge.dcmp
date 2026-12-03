@@ -1,0 +1,3513 @@
+// raw wabt 1.0.36 wasm-decompile output for the openrbx.wasm browser bridge
+// source binary: openrbx.wasm (5,722,898 bytes, 130 imports, 15,376 defined functions)
+// command: wasm-decompile openrbx.wasm -o openrbx.dcmp
+//
+// bridge function index map (wasm function indices 14355, 14359, and 14362..14401):
+//   14355  f_dfu            shared empty std::string() stub (WebMetric::getMetric, WebWindow::joystickName)
+//   14359  f_hfu            WebWindow::reallyMakeCurrent (calls OSMesaMakeCurrent)
+//   14362  rbx_init         initializes State (841208), OSMesa, G3D::RenderDevice, RBX::DataModel, RBX::View::View, verbs, and gui
+//   14363  f_lfu            std::vector<std::unique_ptr<RBX::Verb>> cleanup helper
+//   14364  f_mfu            RBX::DocumentVerbs::~DocumentVerbs (1828-byte verb bundle)
+//   14365  f_nfu            (anonymous namespace)::ShellVerb::ShellVerb constructor
+//   14366  f_ofu            std::vector<std::unique_ptr<RBX::Verb>>::push_back reallocation helper
+//   14367  f_pfu            exception logger: fprintf(stderr, "[error] %s: %s\n", context, e.what())
+//   14368  rbx_frame        steps RunService::stepOne up to 4 times, renders 3d + 2d gui, flips rgba vertically, forces alpha = 255
+//   14369  rbx_show_gui     toggles 2d gui rendering (state->hideGui = !show)
+//   14370  rbx_perf         returns exponential moving averages (0=stepMs, 1=renderMs, 2=flipMs, 3=stepsPerFrame)
+//   14371  rbx_verb_state   queries verb bitmask (bit 0 = exists, bit 1 = isEnabled, bit 2 = isChecked)
+//   14372  f_ufu            findVerb helper (checks DataModel whitelist verbs, then Workspace verbs)
+//   14373  rbx_do_verb      executes named RBX::Verb::doIt(IDataState*)
+//   14374  rbx_width        returns framebuffer width (state->width)
+//   14375  rbx_height       returns framebuffer height (state->height)
+//   14376  rbx_run_lua      executes lua source in ScriptContext with RBX::Security::TrustedWebService (5)
+//   14377  rbx_load_place   loads place path via ContentId and DataModel::loadContent
+//   14378  rbx_set_running  toggles RunService::run() / RunService::pause()
+//   14379  rbx_is_running   returns 1 when RunService::getRunState() == RBX::RS_RUNNING
+//   14380  rbx_play_solo    impersonates TrustedWebService, creates local player, calls loadCharacter(), starts RunService
+//   14381  rbx_mouse        updates cursor position and dispatches mouse RBX::UIEvent
+//   14382  rbx_mouse_delta  applies camera mouse wrap/pan and dispatches MOUSE_DELTA RBX::UIEvent
+//   14383  rbx_key          updates 512-entry key table and dispatches KEY_DOWN / KEY_UP RBX::UIEvent
+//   14384  f_ggu            WebUserInput::setKeyState(SDLKey, bool)
+//   14385  f_hgu            WebUserInput::getCursorPosition()
+//   14386  f_igu            WebUserInput::keyDown(SDLKey)
+//   14387  f_kgu            LogForwarder::onEvent(const RBX::StandardOut*, RBX::StandardOutMessage)
+//   14388  f_lgu            LogForwarder::~LogForwarder()
+//   14389  f_mgu            LogForwarder::~LogForwarder() deleting destructor
+//   14390  f_ngu            WebWindow::dimensions()
+//   14391  f_ogu            WebWindow::getAPIVersion() / getAPIName() -> "OSMesa"
+//   14392  f_pgu            WebWindow::caption() -> "OpenRBX"
+//   14393  f_qgu            WebWindow::getRelativeMouseState(Vector2&, uint8&) no-op
+//   14394  f_rgu            WebWindow::getRelativeMouseState(int&, int&, uint8&) no-op
+//   14395  f_sgu            WebWindow::getRelativeMouseState(double&, double&, uint8&) no-op
+//   14396  f_tgu            WebWindow::getJoystickState(...) no-op
+//   14397  f_ugu            WebWindow::~WebWindow() (calls OSMesaDestroyContext)
+//   14398  f_vgu            WebWindow::~WebWindow() deleting destructor
+//   14399  f_wgu            ShellVerb::~ShellVerb()
+//   14400  f_xgu_dtor       ShellVerb::~ShellVerb() deleting destructor (named f_wgu/f_xgu in wabt sequence)
+//   14401  f_xgu            ShellVerb::doIt(RBX::IDataState*) -> EM_ASM(Module.onVerb) @ 756024
+//
+// key globals and rtti vtable addresses in linear memory:
+//   841208  State* g_state (624 bytes)
+//   841216  double g_perfStepMs
+//   841224  double g_perfStepsPerFrame
+//   841232  double g_perfRenderMs
+//   841240  double g_perfFlipMs
+//   844896  int __THREW__ (emscripten js exception-handling flag)
+//   756024  EM_ASM string: "$0 => { if (Module.onVerb) Module.onVerb(UTF8ToString($0)) }"
+//   645456  vtable for (anonymous namespace)::WebUserInput
+//   645540  vtable for (anonymous namespace)::WebMetric
+//   645624  vtable for (anonymous namespace)::LogForwarder
+//   645784  vtable for (anonymous namespace)::WebWindow
+//   645996  vtable for (anonymous namespace)::ShellVerb
+
+// wasm function 14355 (f_dfu)
+function f_dfu(a:byte_ptr, b:int, c:int) {
+  a[0] = 0;
+  a[11] = 0;
+}
+
+// wasm function 14359 (f_hfu)
+function f_hfu(a:int_ptr) {
+  var c:int;
+  if (eqz(f_rkt(a[7], a[9], 5121, a[10], a[11]))) {
+    a = f_ttv(8);
+    844896[0]:int = 0;
+    c = env_invoke_iii(745, a, 49411);
+    var b:int = 844896[0]:int;
+    844896[0]:int = 0;
+    if (b != 1) goto B_a;
+    b = env_cxa_find_matching_catch();
+    cxa_free_exception(a);
+    env_resumeException(b);
+    unreachable;
+  }
+  return ;
+  label B_a:
+  env_cxa_throw(c, 678564, 747);
+  unreachable;
+}
+
+// wasm function 14362 (rbx_init)
+export function rbx_init(a:int_ptr, b:{ a:int, b:int }, c:int):int {
+  var g:{ a:int, b:int }
+  var h:int_ptr;
+  var j:int;
+  var d:int;
+  var e:int = g_a - 304;
+  g_a = e;
+  if (841208[0]:int) goto B_a;
+  844896[0]:int = 0;
+  f_gjc(1);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_c;
+  if (eqz(841213[0]:ubyte)) {
+    844896[0]:int = 0;
+    env_invoke_ii(18536, 841212);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d == 1) goto B_c;
+    841213[0]:byte = 1;
+  }
+  760996[0]:byte = 1;
+  839956[0]:byte = 0;
+  844896[0]:int = 0;
+  env_invoke_vi(18537, 79035);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_c;
+  if (eqz(c)) goto B_e;
+  if (eqz(c[0]:ubyte)) goto B_e;
+  if (eqz(756684[0]:ubyte & 1)) {
+    844896[0]:int = 0;
+    env_invoke_ii(600, 756584);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d == 1) goto B_c;
+    756684[0]:byte = 1;
+  }
+  844896[0]:int = 0;
+  env_invoke_vii(2370, 756584, c);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_c;
+  label B_e:
+  844896[0]:int = 0;
+  c = env_invoke_ii(2, 624);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_c;
+  var f:int = f_giu(c, 0, 624);
+  844896[0]:int = 0;
+  c = env_invoke_ii(18539, f + 44);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) {
+    d = env_cxa_find_matching_catch_4(678244, 0);
+    c = g_b;
+    b = f[10]:int;
+    f[10]:int = 0;
+    if (b) { call_indirect(b, b.a[2]:int) }
+    b = f[9]:int;
+    f[9]:int = 0;
+    if (b) { call_indirect(b, b.a[1]:int) }
+    a = f + 28;
+    b = f[8]:int;
+    f[8]:int = 0;
+    if (b) { call_indirect(b, b.a[1]:int) }
+    b = a[0];
+    a[0] = 0;
+    if (b) { free(f_luj(b)) }
+    b = f[6]:int;
+    f[6]:int = 0;
+    if (b) { call_indirect(b, b.a[40]:int) }
+    b = f + 20;
+    a = b.a;
+    b.a = 0;
+    if (a) { free(f_mfu(a)) }
+    g = f + 8;
+    b = g.a;
+    if (b) {
+      h = g.b;
+      if (h != (a = b)) {
+        loop L_p {
+          h = h - 4;
+          a = h[0];
+          h[0] = 0;
+          if (a) { call_indirect(a, (a[0])[2]:int) }
+          if (b != h) continue L_p;
+        }
+        a = g.a;
+      }
+      g.b = b;
+      free(a);
+    }
+    free(f_le(f));
+    goto B_b;
+  }
+  c[0]:int = 645456;
+  f_giu(f + 68, 0, 524);
+  f[77]:long = 0L;
+  f[612]:byte = 0;
+  f[152]:int = 0;
+  f[75]:long = 0L;
+  f[148]:int = 645540;
+  841208[0]:int = f;
+  844896[0]:int = 0;
+  f = env_invoke_ii(2, 12);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  d = 
+    {
+      if (d != 1) {
+        f[0]:int = 645624;
+        844896[0]:int = 0;
+        env_invoke_vi(1296, g = f + 4);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d != 1) {
+          d = g.a;
+          if (eqz(d)) goto B_fa;
+          844896[0]:int = 0;
+          env_invoke_vii(18540, d, f);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d != 1) goto B_fa;
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          c = g_b;
+          f_le(g);
+          free(f);
+          goto B_b;
+        }
+        d = env_cxa_find_matching_catch_4(678244, 0);
+        c = g_b;
+        free(f);
+        goto B_b;
+        label B_fa:
+        d = 841208[0]:int;
+        c = d[10]:int;
+        d[10]:int = f;
+        if (c) {
+          call_indirect(c, (c[0]:int)[2]:int);
+          d = 841208[0]:int;
+        }
+        d[155]:int = b;
+        d[154]:int = a;
+        844896[0]:int = 0;
+        f = env_invoke_ii(2, 52);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_da;
+        f[1]:long@4 = 0L;
+        f[0]:int = 645784;
+        f[5]:long@4 = 0L;
+        f[3]:long@4 = 0L;
+        844896[0]:int = 0;
+        b = env_invoke_iiiii(18032, f + 32, a, b, 4);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_w;
+        844896[0]:int = 0;
+        d = env_invoke_iii(17945, 6408, 0);
+        c = 844896[0]:int;
+        844896[0]:int = 0;
+        if (c != 1) {
+          f[7]:int = d;
+          if (d) goto B_ia;
+          a = f_ttv(8);
+          844896[0]:int = 0;
+          c = env_invoke_iii(745, a, 49384);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_la;
+          844896[0]:int = 0;
+          env_invoke_viii(746, c, 678564, 747);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d != 1) goto B_ja;
+        }
+        d = env_cxa_find_matching_catch_4(678244, 0);
+        c = g_b;
+        goto B_ka;
+        label B_la:
+        d = env_cxa_find_matching_catch_4(678244, 0);
+        c = g_b;
+        cxa_free_exception(a);
+        label B_ka:
+        f_lmk(b);
+        goto B_r;
+        label B_ja:
+        unreachable;
+        label B_ia:
+        c = 841208[0]:int;
+        d = c[6]:int;
+        c[6]:int = f;
+        if (d) {
+          call_indirect(d, (d[0]:int)[40]:int);
+          f = (841208[0]:int)[6]:int;
+        }
+        if (f != 787132[0]:int) {
+          d = (f[0]:int)[38]:int;
+          844896[0]:int = 0;
+          env_invoke_vi(d, f);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_c;
+          787132[0]:int = f;
+        }
+        844896[0]:int = 0;
+        env_invoke_v(18429);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_c;
+        840584[0]:byte = 1;
+        844896[0]:int = 0;
+        b = env_invoke_ii(2, 2208);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_ca;
+        844896[0]:int = 0;
+        d = env_invoke_ii(18430, b);
+        c = 844896[0]:int;
+        844896[0]:int = 0;
+        if (c == 1) {
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          c = g_b;
+          free(b);
+          goto B_b;
+        }
+        c = 841208[0]:int;
+        b = c[7]:int;
+        c[7]:int = d;
+        if (b) {
+          free(f_luj(b));
+          c = 841208[0]:int;
+          d = c[7]:int;
+        }
+        c = c[6]:int;
+        844896[0]:int = 0;
+        env_invoke_iiii(18431, d, c, 0);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_c;
+        c = (841208[0]:int)[7]:int;
+        844896[0]:int = 0;
+        b = env_invoke_ii(2, 32);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_ba;
+        b.b = c;
+        b.a = 443512;
+        844896[0]:int = 0;
+        env_invoke_iii(18267, b + 8, 10485760);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) {
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          c = g_b;
+          free(b);
+          goto B_b;
+        }
+        c = 841208[0]:int;
+        d = c[8]:int;
+        c[8]:int = b;
+        if (d) { call_indirect(d, (d[0]:int)[1]:int) }
+        844896[0]:int = 0;
+        env_invoke_vi(18541, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_aa;
+        var k:long = e[4]:long@4;
+        e[4]:long@4 = 0L;
+        c = 841208[0]:int;
+        d = c[1]:int;
+        c[0]:long@4 = k;
+        if (eqz(d)) goto B_ta;
+        d[1]:int = (c = d[1]:int) - 1;
+        if (c) goto B_ta;
+        call_indirect(d, (d[0]:int)[2]:int);
+        f_zpv(d);
+        label B_ta:
+        d = e[5]:int;
+        if (eqz(d)) goto B_ua;
+        d[1]:int = (c = d[1]:int) - 1;
+        if (c) goto B_ua;
+        call_indirect(d, (d[0]:int)[2]:int);
+        f_zpv(d);
+        label B_ua:
+        844896[0]:int = 0;
+        d = 841208[0]:int;
+        b = env_invoke_ii(2, 64);
+        c = 844896[0]:int;
+        844896[0]:int = 0;
+        if (c == 1) goto B_z;
+        e[4]:int = d[0]:int;
+        e[5]:int = (d = d[1]:int);
+        if (d) { d[1]:int = d[1]:int + 1 }
+        844896[0]:int = 0;
+        e[0]:long = e[4]:long@4;
+        a = env_invoke_iii(18432, b, e);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) {
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          c = g_b;
+          free(b);
+          goto B_b;
+        }
+        d = 841208[0]:int;
+        c = d[9]:int;
+        d[9]:int = a;
+        if (c) {
+          call_indirect(c, (c[0]:int)[1]:int);
+          d = 841208[0]:int;
+        }
+        c = d[0]:int;
+        d = d[1]:int;
+        if (d) { d[1]:int = d[1]:int + 1 }
+        e[5]:int = d;
+        e[4]:int = c;
+        e[36]:long = 0L;
+        e[293]:long@1 = 0L;
+        844896[0]:int = 0;
+        env_invoke_vii(2895, e + 288, c);
+        c = 844896[0]:int;
+        844896[0]:int = 0;
+        if (c != 1) {
+          if (eqz(d)) goto B_ab;
+          d[1]:int = (c = d[1]:int) - 1;
+          if (c) goto B_ab;
+          call_indirect(d, (d[0]:int)[2]:int);
+          f_zpv(d);
+          label B_ab:
+          j = ((841208[0]:int)[0]:int)[86]:int;
+          844896[0]:int = 0;
+          d = env_invoke_ii(2, 80);
+          c = 844896[0]:int;
+          844896[0]:int = 0;
+          if (c == 1) goto B_y;
+          e[69]:int = d;
+          e[70]:long@4 = -9223371693257392050L;
+          f_eiu(d, 7384, 78)[78]:byte = 0;
+          d = f_aju(10010, 26852);
+          if (eqz(d)) goto B_x;
+          f_giu(e + 16, 0, 256);
+          f_jju(e + 16, 1, 255, d);
+          f_tiu(d);
+          d = f_emu(e + 16);
+          844896[0]:int = 0;
+          env_invoke_iiii(2343, e + 276, e + 16, d);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d != 1) goto B_x;
+          env_cxa_find_matching_catch_4(678244, 0);
+          goto B_u;
+        }
+        d = env_cxa_find_matching_catch_4(678244, 0);
+        c = g_b;
+        if (e[300]:ubyte) { f_kjt(e[74]:int) }
+        f_le(e + 288);
+        f_le(e + 16);
+        goto B_b;
+      }
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_b;
+      label B_da:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_b;
+      label B_ca:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_b;
+      label B_ba:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_b;
+      label B_aa:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_b;
+      label B_z:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_b;
+      label B_y:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_s;
+      label B_x:
+      var i:int = e[69]:int;
+      c = 
+        {
+          c = 
+            {
+              c = 
+                {
+                  c = 
+                    {
+                      c = 
+                        {
+                          c = 
+                            {
+                              c = 
+                                {
+                                  c = 
+                                    {
+                                      c = 
+                                        {
+                                          a = e[70]:int;
+                                          d = select_if(a, b = e[287]:ubyte, c = (f = i32_extend8_s(b)) < 0);
+                                          if (d < 5) goto B_uc;
+                                          h = select_if(i, e + 276, c);
+                                          g = h + d;
+                                          c = h;
+                                          loop L_vc {
+                                            d = f_zku(c, 102, d - 4);
+                                            if (eqz(d)) goto B_uc;
+                                            if (f_alu(d, 47935, 5)) {
+                                              d = g - (c = d + 1);
+                                              if (d >= 5) continue L_vc;
+                                              goto B_uc;
+                                            }
+                                          }
+                                          if (d == g) goto B_uc;
+                                          if (d - h == -1) goto B_uc;
+                                          844896[0]:int = 0;
+                                          c = 841208[0]:int;
+                                          b = env_invoke_ii(2, 28);
+                                          d = 844896[0]:int;
+                                          844896[0]:int = 0;
+                                          if (d == 1) goto B_tc;
+                                          844896[0]:int = 0;
+                                          d = env_invoke_ii(2, 16);
+                                          a = 844896[0]:int;
+                                          844896[0]:int = 0;
+                                          if (a == 1) goto B_sc;
+                                          e[4]:int = d;
+                                          e[5]:long@4 = -9223371968135299061L;
+                                          d[7]:int@1 = d_06012345678906A06BC06D06EFGH[53701]:int@1;
+                                          d[0]:long@1 = d_06012345678906A06BC06D06EFGH[53694]:long@1;
+                                          d[11]:byte = 0;
+                                          844896[0]:int = 0;
+                                          d = env_invoke_iiii(18542, b, e + 16, j);
+                                          a = 844896[0]:int;
+                                          844896[0]:int = 0;
+                                          if (a != 1) {
+                                            if (e[27]:byte < 0) { free(e[4]:int) }
+                                            d[0]:int = 240616;
+                                            e[3]:int = d;
+                                            b = c[3]:int;
+                                            if (b >= c[4]:int) goto B_yc;
+                                            b.a = d;
+                                            c[3]:int = b + 4;
+                                            goto B_xc;
+                                          }
+                                          d = env_cxa_find_matching_catch_4(678244, 0);
+                                          c = g_b;
+                                          c;
+                                          if (e[27]:byte >= 0) goto B_rc;
+                                          free(e[4]:int);
+                                          free(b);
+                                          goto B_t;
+                                          label B_yc:
+                                          844896[0]:int = 0;
+                                          env_invoke_vii(18543, c + 8, e + 12);
+                                          d = 844896[0]:int;
+                                          844896[0]:int = 0;
+                                          if (d == 1) goto B_tc;
+                                          label B_xc:
+                                          a = e[70]:int;
+                                          i = e[69]:int;
+                                          b = e[287]:ubyte;
+                                          f = b;
+                                          label B_uc:
+                                          d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                                          if (d < 7) goto B_pc;
+                                          h = select_if(i, e + 276, c);
+                                          g = h + d;
+                                          c = h;
+                                          loop L_bd {
+                                            d = f_zku(c, 112, d - 6);
+                                            if (eqz(d)) goto B_pc;
+                                            if (eqz(f_alu(d, 12750, 7))) goto B_qc;
+                                            d = g - (c = d + 1);
+                                            if (d >= 7) continue L_bd;
+                                          }
+                                          goto B_pc;
+                                          label B_tc:
+                                          env_cxa_find_matching_catch_4(678244, 0);
+                                          goto B_u;
+                                          label B_sc:
+                                          d = env_cxa_find_matching_catch_4(678244, 0);
+                                          g_b;
+                                          label B_rc:
+                                        }
+                                      free(b);
+                                      goto B_t;
+                                      label B_qc:
+                                      if (d == g) goto B_pc;
+                                      if (d - h == -1) goto B_pc;
+                                      844896[0]:int = 0;
+                                      c = 841208[0]:int;
+                                      b = env_invoke_ii(2, 28);
+                                      d = 844896[0]:int;
+                                      844896[0]:int = 0;
+                                      if (d == 1) goto B_oc;
+                                      844896[0]:int = 0;
+                                      d = env_invoke_ii(2, 16);
+                                      a = 844896[0]:int;
+                                      844896[0]:int = 0;
+                                      if (a == 1) goto B_nc;
+                                      e[4]:int = d;
+                                      e[5]:long@4 = -9223371968135299059L;
+                                      d[5]:long@1 = d_06012345678906A06BC06D06EFGH[11735]:long@1;
+                                      d[0]:long@1 = d_06012345678906A06BC06D06EFGH[11730]:long@1;
+                                      d[13]:byte = 0;
+                                      844896[0]:int = 0;
+                                      d = env_invoke_iiii(18542, b, e + 16, j);
+                                      a = 844896[0]:int;
+                                      844896[0]:int = 0;
+                                      if (a != 1) {
+                                        if (e[27]:byte < 0) { free(e[4]:int) }
+                                        d[0]:int = 240092;
+                                        e[3]:int = d;
+                                        b = c[3]:int;
+                                        if (b >= c[4]:int) goto B_dd;
+                                        b.a = d;
+                                        c[3]:int = b + 4;
+                                        goto B_cd;
+                                      }
+                                      d = env_cxa_find_matching_catch_4(678244, 0);
+                                      c = g_b;
+                                      c;
+                                      if (e[27]:byte >= 0) goto B_mc;
+                                      free(e[4]:int);
+                                      free(b);
+                                      goto B_t;
+                                      label B_dd:
+                                      844896[0]:int = 0;
+                                      env_invoke_vii(18544, c + 8, e + 12);
+                                      d = 844896[0]:int;
+                                      844896[0]:int = 0;
+                                      if (d == 1) goto B_oc;
+                                      label B_cd:
+                                      a = e[70]:int;
+                                      i = e[69]:int;
+                                      b = e[287]:ubyte;
+                                      f = b;
+                                      label B_pc:
+                                      d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                                      if (d < 8) goto B_kc;
+                                      h = select_if(i, e + 276, c);
+                                      g = h + d;
+                                      c = h;
+                                      loop L_gd {
+                                        d = f_zku(c, 112, d - 7);
+                                        if (eqz(d)) goto B_kc;
+                                        if (d[0]:long@1 == 8388068008566612336L) goto B_lc;
+                                        d = g - (c = d + 1);
+                                        if (d >= 8) continue L_gd;
+                                      }
+                                      goto B_kc;
+                                      label B_oc:
+                                      env_cxa_find_matching_catch_4(678244, 0);
+                                      goto B_u;
+                                      label B_nc:
+                                      d = env_cxa_find_matching_catch_4(678244, 0);
+                                      g_b;
+                                      label B_mc:
+                                    }
+                                  free(b);
+                                  goto B_t;
+                                  label B_lc:
+                                  if (d == g) goto B_kc;
+                                  if (d - h == -1) goto B_kc;
+                                  844896[0]:int = 0;
+                                  c = 841208[0]:int;
+                                  b = env_invoke_ii(2, 28);
+                                  d = 844896[0]:int;
+                                  844896[0]:int = 0;
+                                  if (d == 1) goto B_jc;
+                                  844896[0]:int = 0;
+                                  d = env_invoke_ii(2, 16);
+                                  a = 844896[0]:int;
+                                  844896[0]:int = 0;
+                                  if (a == 1) goto B_ic;
+                                  e[4]:int = d;
+                                  e[5]:long@4 = -9223371968135299058L;
+                                  d[6]:long@1 = d_06012345678906A06BC06D06EFGH[11679]:long@1;
+                                  d[0]:long@1 = d_06012345678906A06BC06D06EFGH[11673]:long@1;
+                                  d[14]:byte = 0;
+                                  844896[0]:int = 0;
+                                  d = env_invoke_iiii(18542, b, e + 16, j);
+                                  a = 844896[0]:int;
+                                  844896[0]:int = 0;
+                                  if (a != 1) {
+                                    if (e[27]:byte < 0) { free(e[4]:int) }
+                                    d[0]:int = 240168;
+                                    e[3]:int = d;
+                                    b = c[3]:int;
+                                    if (b >= c[4]:int) goto B_id;
+                                    b.a = d;
+                                    c[3]:int = b + 4;
+                                    goto B_hd;
+                                  }
+                                  d = env_cxa_find_matching_catch_4(678244, 0);
+                                  c = g_b;
+                                  c;
+                                  if (e[27]:byte >= 0) goto B_hc;
+                                  free(e[4]:int);
+                                  free(b);
+                                  goto B_t;
+                                  label B_id:
+                                  844896[0]:int = 0;
+                                  env_invoke_vii(18545, c + 8, e + 12);
+                                  d = 844896[0]:int;
+                                  844896[0]:int = 0;
+                                  if (d == 1) goto B_jc;
+                                  label B_hd:
+                                  a = e[70]:int;
+                                  i = e[69]:int;
+                                  b = e[287]:ubyte;
+                                  f = b;
+                                  label B_kc:
+                                  d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                                  if (d < 6) goto B_fc;
+                                  h = select_if(i, e + 276, c);
+                                  g = h + d;
+                                  c = h;
+                                  loop L_ld {
+                                    d = f_zku(c, 116, d - 5);
+                                    if (eqz(d)) goto B_fc;
+                                    if (eqz(f_alu(d, 26871, 6))) goto B_gc;
+                                    d = g - (c = d + 1);
+                                    if (d >= 6) continue L_ld;
+                                  }
+                                  goto B_fc;
+                                  label B_jc:
+                                  env_cxa_find_matching_catch_4(678244, 0);
+                                  goto B_u;
+                                  label B_ic:
+                                  d = env_cxa_find_matching_catch_4(678244, 0);
+                                  g_b;
+                                  label B_hc:
+                                }
+                              free(b);
+                              goto B_t;
+                              label B_gc:
+                              if (d == g) goto B_fc;
+                              if (d - h == -1) goto B_fc;
+                              844896[0]:int = 0;
+                              c = 841208[0]:int;
+                              b = env_invoke_ii(2, 28);
+                              d = 844896[0]:int;
+                              844896[0]:int = 0;
+                              if (d == 1) goto B_ec;
+                              844896[0]:int = 0;
+                              d = env_invoke_ii(2, 16);
+                              a = 844896[0]:int;
+                              844896[0]:int = 0;
+                              if (a == 1) goto B_dc;
+                              e[4]:int = d;
+                              e[5]:long@4 = -9223371968135299060L;
+                              d[8]:int@1 = d_06012345678906A06BC06D06EFGH[27193]:int@1;
+                              d[0]:long@1 = d_06012345678906A06BC06D06EFGH[27185]:long@1;
+                              d[12]:byte = 0;
+                              844896[0]:int = 0;
+                              d = env_invoke_iiii(18542, b, e + 16, j);
+                              a = 844896[0]:int;
+                              844896[0]:int = 0;
+                              if (a != 1) {
+                                if (e[27]:byte < 0) { free(e[4]:int) }
+                                d[0]:int = 240244;
+                                e[3]:int = d;
+                                b = c[3]:int;
+                                if (b >= c[4]:int) goto B_nd;
+                                b.a = d;
+                                c[3]:int = b + 4;
+                                goto B_md;
+                              }
+                              d = env_cxa_find_matching_catch_4(678244, 0);
+                              c = g_b;
+                              c;
+                              if (e[27]:byte >= 0) goto B_cc;
+                              free(e[4]:int);
+                              free(b);
+                              goto B_t;
+                              label B_nd:
+                              844896[0]:int = 0;
+                              env_invoke_vii(18546, c + 8, e + 12);
+                              d = 844896[0]:int;
+                              844896[0]:int = 0;
+                              if (d == 1) goto B_ec;
+                              label B_md:
+                              a = e[70]:int;
+                              i = e[69]:int;
+                              b = e[287]:ubyte;
+                              f = b;
+                              label B_fc:
+                              d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                              if (d < 8) goto B_ac;
+                              h = select_if(i, e + 276, c);
+                              g = h + d;
+                              c = h;
+                              loop L_qd {
+                                d = f_zku(c, 116, d - 7);
+                                if (eqz(d)) goto B_ac;
+                                if (d[0]:long@1 == 7959953343641315700L) goto B_bc;
+                                d = g - (c = d + 1);
+                                if (d >= 8) continue L_qd;
+                              }
+                              goto B_ac;
+                              label B_ec:
+                              env_cxa_find_matching_catch_4(678244, 0);
+                              goto B_u;
+                              label B_dc:
+                              d = env_cxa_find_matching_catch_4(678244, 0);
+                              g_b;
+                              label B_cc:
+                            }
+                          free(b);
+                          goto B_t;
+                          label B_bc:
+                          if (d == g) goto B_ac;
+                          if (d - h == -1) goto B_ac;
+                          844896[0]:int = 0;
+                          c = 841208[0]:int;
+                          b = env_invoke_ii(2, 28);
+                          d = 844896[0]:int;
+                          844896[0]:int = 0;
+                          if (d == 1) goto B_zb;
+                          844896[0]:int = 0;
+                          d = env_invoke_ii(2, 16);
+                          a = 844896[0]:int;
+                          844896[0]:int = 0;
+                          if (a == 1) goto B_yb;
+                          e[4]:int = d;
+                          e[5]:long@4 = -9223371968135299058L;
+                          d[6]:long@1 = d_06012345678906A06BC06D06EFGH[27654]:long@1;
+                          d[0]:long@1 = d_06012345678906A06BC06D06EFGH[27648]:long@1;
+                          d[14]:byte = 0;
+                          844896[0]:int = 0;
+                          d = env_invoke_iiii(18542, b, e + 16, j);
+                          a = 844896[0]:int;
+                          844896[0]:int = 0;
+                          if (a != 1) {
+                            if (e[27]:byte < 0) { free(e[4]:int) }
+                            d[0]:int = 240316;
+                            e[3]:int = d;
+                            b = c[3]:int;
+                            if (b >= c[4]:int) goto B_sd;
+                            b.a = d;
+                            c[3]:int = b + 4;
+                            goto B_rd;
+                          }
+                          d = env_cxa_find_matching_catch_4(678244, 0);
+                          c = g_b;
+                          c;
+                          if (e[27]:byte >= 0) goto B_xb;
+                          free(e[4]:int);
+                          free(b);
+                          goto B_t;
+                          label B_sd:
+                          844896[0]:int = 0;
+                          env_invoke_vii(18547, c + 8, e + 12);
+                          d = 844896[0]:int;
+                          844896[0]:int = 0;
+                          if (d == 1) goto B_zb;
+                          label B_rd:
+                          a = e[70]:int;
+                          i = e[69]:int;
+                          b = e[287]:ubyte;
+                          f = b;
+                          label B_ac:
+                          d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                          if (d < 6) goto B_vb;
+                          h = select_if(i, e + 276, c);
+                          g = h + d;
+                          c = h;
+                          loop L_vd {
+                            d = f_zku(c, 122, d - 5);
+                            if (eqz(d)) goto B_vb;
+                            if (eqz(f_alu(d, 30273, 6))) goto B_wb;
+                            d = g - (c = d + 1);
+                            if (d >= 6) continue L_vd;
+                          }
+                          goto B_vb;
+                          label B_zb:
+                          env_cxa_find_matching_catch_4(678244, 0);
+                          goto B_u;
+                          label B_yb:
+                          d = env_cxa_find_matching_catch_4(678244, 0);
+                          g_b;
+                          label B_xb:
+                        }
+                      free(b);
+                      goto B_t;
+                      label B_wb:
+                      if (d == g) goto B_vb;
+                      if (d - h == -1) goto B_vb;
+                      844896[0]:int = 0;
+                      c = 841208[0]:int;
+                      b = env_invoke_ii(2, 28);
+                      d = 844896[0]:int;
+                      844896[0]:int = 0;
+                      if (d == 1) goto B_ub;
+                      844896[0]:int = 0;
+                      d = env_invoke_ii(2, 16);
+                      a = 844896[0]:int;
+                      844896[0]:int = 0;
+                      if (a == 1) goto B_tb;
+                      e[4]:int = d;
+                      e[5]:long@4 = -9223371968135299060L;
+                      d[8]:int@1 = d_06012345678906A06BC06D06EFGH[30395]:int@1;
+                      d[0]:long@1 = d_06012345678906A06BC06D06EFGH[30387]:long@1;
+                      d[12]:byte = 0;
+                      844896[0]:int = 0;
+                      d = env_invoke_iiii(18542, b, e + 16, j);
+                      a = 844896[0]:int;
+                      844896[0]:int = 0;
+                      if (a != 1) {
+                        if (e[27]:byte < 0) { free(e[4]:int) }
+                        d[0]:int = 240392;
+                        e[3]:int = d;
+                        b = c[3]:int;
+                        if (b >= c[4]:int) goto B_xd;
+                        b.a = d;
+                        c[3]:int = b + 4;
+                        goto B_wd;
+                      }
+                      d = env_cxa_find_matching_catch_4(678244, 0);
+                      c = g_b;
+                      c;
+                      if (e[27]:byte >= 0) goto B_sb;
+                      free(e[4]:int);
+                      free(b);
+                      goto B_t;
+                      label B_xd:
+                      844896[0]:int = 0;
+                      env_invoke_vii(18548, c + 8, e + 12);
+                      d = 844896[0]:int;
+                      844896[0]:int = 0;
+                      if (d == 1) goto B_ub;
+                      label B_wd:
+                      a = e[70]:int;
+                      i = e[69]:int;
+                      b = e[287]:ubyte;
+                      f = b;
+                      label B_vb:
+                      d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                      if (d < 7) goto B_qb;
+                      h = select_if(i, e + 276, c);
+                      g = h + d;
+                      c = h;
+                      loop L_ae {
+                        d = f_zku(c, 122, d - 6);
+                        if (eqz(d)) goto B_qb;
+                        if (eqz(f_alu(d, 10279, 7))) goto B_rb;
+                        d = g - (c = d + 1);
+                        if (d >= 7) continue L_ae;
+                      }
+                      goto B_qb;
+                      label B_ub:
+                      env_cxa_find_matching_catch_4(678244, 0);
+                      goto B_u;
+                      label B_tb:
+                      d = env_cxa_find_matching_catch_4(678244, 0);
+                      g_b;
+                      label B_sb:
+                    }
+                  free(b);
+                  goto B_t;
+                  label B_rb:
+                  if (d == g) goto B_qb;
+                  if (d - h == -1) goto B_qb;
+                  844896[0]:int = 0;
+                  c = 841208[0]:int;
+                  b = env_invoke_ii(2, 28);
+                  d = 844896[0]:int;
+                  844896[0]:int = 0;
+                  if (d == 1) goto B_pb;
+                  844896[0]:int = 0;
+                  d = env_invoke_ii(2, 16);
+                  a = 844896[0]:int;
+                  844896[0]:int = 0;
+                  if (a == 1) goto B_ob;
+                  e[4]:int = d;
+                  e[5]:long@4 = -9223371968135299059L;
+                  d[5]:long@1 = d_06012345678906A06BC06D06EFGH[9311]:long@1;
+                  d[0]:long@1 = d_06012345678906A06BC06D06EFGH[9306]:long@1;
+                  d[13]:byte = 0;
+                  844896[0]:int = 0;
+                  d = env_invoke_iiii(18542, b, e + 16, j);
+                  a = 844896[0]:int;
+                  844896[0]:int = 0;
+                  if (a != 1) {
+                    if (e[27]:byte < 0) { free(e[4]:int) }
+                    d[0]:int = 240464;
+                    e[3]:int = d;
+                    b = c[3]:int;
+                    if (b >= c[4]:int) goto B_ce;
+                    b.a = d;
+                    c[3]:int = b + 4;
+                    goto B_be;
+                  }
+                  d = env_cxa_find_matching_catch_4(678244, 0);
+                  c = g_b;
+                  c;
+                  if (e[27]:byte >= 0) goto B_nb;
+                  free(e[4]:int);
+                  free(b);
+                  goto B_t;
+                  label B_ce:
+                  844896[0]:int = 0;
+                  env_invoke_vii(18549, c + 8, e + 12);
+                  d = 844896[0]:int;
+                  844896[0]:int = 0;
+                  if (d == 1) goto B_pb;
+                  label B_be:
+                  a = e[70]:int;
+                  i = e[69]:int;
+                  b = e[287]:ubyte;
+                  f = b;
+                  label B_qb:
+                  d = select_if(a, b, c = i32_extend8_s(f) < 0);
+                  if (d < 6) goto B_lb;
+                  h = select_if(i, e + 276, c);
+                  g = h + d;
+                  c = h;
+                  loop L_fe {
+                    d = f_zku(c, 99, d - 5);
+                    if (eqz(d)) goto B_lb;
+                    if (eqz(f_alu(d, 24520, 6))) goto B_mb;
+                    d = g - (c = d + 1);
+                    if (d >= 6) continue L_fe;
+                  }
+                  goto B_lb;
+                  label B_pb:
+                  env_cxa_find_matching_catch_4(678244, 0);
+                  goto B_u;
+                  label B_ob:
+                  d = env_cxa_find_matching_catch_4(678244, 0);
+                  g_b;
+                  label B_nb:
+                }
+              free(b);
+              goto B_t;
+              label B_mb:
+              if (d == g) goto B_lb;
+              if (d - h == -1) goto B_lb;
+              844896[0]:int = 0;
+              c = 841208[0]:int;
+              b = env_invoke_ii(2, 28);
+              d = 844896[0]:int;
+              844896[0]:int = 0;
+              if (d == 1) goto B_kb;
+              844896[0]:int = 0;
+              d = env_invoke_ii(2, 16);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_jb;
+              e[4]:int = d;
+              e[5]:long@4 = -9223371968135299060L;
+              d[8]:int@1 = d_06012345678906A06BC06D06EFGH[23507]:int@1;
+              d[0]:long@1 = d_06012345678906A06BC06D06EFGH[23499]:long@1;
+              d[12]:byte = 0;
+              844896[0]:int = 0;
+              d = env_invoke_iiii(18542, b, e + 16, j);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a != 1) {
+                if (e[27]:byte < 0) { free(e[4]:int) }
+                d[0]:int = 240688;
+                e[3]:int = d;
+                b = c[3]:int;
+                if (b >= c[4]:int) goto B_he;
+                b.a = d;
+                c[3]:int = b + 4;
+                goto B_ge;
+              }
+              d = env_cxa_find_matching_catch_4(678244, 0);
+              c = g_b;
+              c;
+              if (e[27]:byte >= 0) goto B_ib;
+              free(e[4]:int);
+              free(b);
+              goto B_t;
+              label B_he:
+              844896[0]:int = 0;
+              env_invoke_vii(18550, c + 8, e + 12);
+              d = 844896[0]:int;
+              844896[0]:int = 0;
+              if (d == 1) goto B_kb;
+              label B_ge:
+              a = e[70]:int;
+              i = e[69]:int;
+              b = e[287]:ubyte;
+              f = b;
+              label B_lb:
+              d = select_if(a, b, c = i32_extend8_s(f) < 0);
+              if (d < 7) goto B_gb;
+              h = select_if(i, e + 276, c);
+              g = h + d;
+              c = h;
+              loop L_ke {
+                d = f_zku(c, 101, d - 6);
+                if (eqz(d)) goto B_gb;
+                if (eqz(f_alu(d, 14985, 7))) goto B_hb;
+                d = g - (c = d + 1);
+                if (d >= 7) continue L_ke;
+              }
+              goto B_gb;
+              label B_kb:
+              env_cxa_find_matching_catch_4(678244, 0);
+              goto B_u;
+              label B_jb:
+              d = env_cxa_find_matching_catch_4(678244, 0);
+              g_b;
+              label B_ib:
+            }
+          free(b);
+          goto B_t;
+          label B_hb:
+          if (d == g) goto B_gb;
+          if (d - h == -1) goto B_gb;
+          844896[0]:int = 0;
+          c = 841208[0]:int;
+          b = env_invoke_ii(2, 28);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_fb;
+          844896[0]:int = 0;
+          d = env_invoke_ii(2, 32);
+          a = 844896[0]:int;
+          844896[0]:int = 0;
+          if (a == 1) goto B_eb;
+          e[4]:int = d;
+          e[5]:long@4 = -9223371899415822319L;
+          d[16]:byte = d_06012345678906A06BC06D06EFGH[13995]:ubyte;
+          d[8]:long@1 = d_06012345678906A06BC06D06EFGH[13987]:long@1;
+          d[0]:long@1 = d_06012345678906A06BC06D06EFGH[13979]:long@1;
+          d[17]:byte = 0;
+          844896[0]:int = 0;
+          d = env_invoke_iiii(18542, b, e + 16, j);
+          a = 844896[0]:int;
+          844896[0]:int = 0;
+          if (a != 1) {
+            if (e[27]:byte < 0) { free(e[4]:int) }
+            d[0]:int = 240760;
+            e[3]:int = d;
+            b = c[3]:int;
+            if (b >= c[4]:int) goto B_me;
+            b.a = d;
+            c[3]:int = b + 4;
+            goto B_le;
+          }
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          c = g_b;
+          c;
+          if (e[27]:byte >= 0) goto B_db;
+          free(e[4]:int);
+          free(b);
+          goto B_t;
+          label B_me:
+          844896[0]:int = 0;
+          env_invoke_vii(18551, c + 8, e + 12);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_fb;
+          label B_le:
+          a = e[70]:int;
+          i = e[69]:int;
+          b = e[287]:ubyte;
+          f = b;
+          label B_gb:
+          d = select_if(a, b, c = i32_extend8_s(f) < 0);
+          if (d < 9) goto B_v;
+          a = select_if(i, e + 276, c);
+          b = a + d;
+          c = a;
+          loop L_pe {
+            d = f_zku(c, 109, d - 8);
+            if (eqz(d)) goto B_v;
+            if (eqz(f_alu(d, 7453, 9))) goto B_cb;
+            d = b - (c = d + 1);
+            if (d >= 9) continue L_pe;
+          }
+          goto B_v;
+          label B_fb:
+          env_cxa_find_matching_catch_4(678244, 0);
+          goto B_u;
+          label B_eb:
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          g_b;
+          label B_db:
+        }
+      free(b);
+      goto B_t;
+      label B_cb:
+      if (b == d) goto B_v;
+      if (d - a == -1) goto B_v;
+      844896[0]:int = 0;
+      c = 841208[0]:int;
+      b = env_invoke_ii(2, 28);
+      d = 844896[0]:int;
+      844896[0]:int = 0;
+      c = {
+            if (d != 1) {
+              844896[0]:int = 0;
+              d = env_invoke_ii(2, 16);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_re;
+              e[4]:int = d;
+              e[5]:long@4 = -9223371968135299057L;
+              d[7]:long@1 = d_06012345678906A06BC06D06EFGH[6442]:long@1;
+              d[0]:long@1 = d_06012345678906A06BC06D06EFGH[6435]:long@1;
+              d[15]:byte = 0;
+              844896[0]:int = 0;
+              d = env_invoke_iiii(18542, b, e + 16, j);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a != 1) {
+                if (e[27]:byte < 0) { free(e[4]:int) }
+                d[0]:int = 240540;
+                e[3]:int = d;
+                b = c[3]:int;
+                if (b >= c[4]:int) goto B_te;
+                b.a = d;
+                c[3]:int = b + 4;
+                goto B_v;
+              }
+              d = env_cxa_find_matching_catch_4(678244, 0);
+              c = g_b;
+              c;
+              if (e[27]:byte >= 0) goto B_qe;
+              free(e[4]:int);
+              free(b);
+              goto B_t;
+              label B_te:
+              844896[0]:int = 0;
+              env_invoke_vii(18552, c + 8, e + 12);
+              d = 844896[0]:int;
+              844896[0]:int = 0;
+              if (d != 1) goto B_v;
+            }
+            env_cxa_find_matching_catch_4(678244, 0);
+            goto B_u;
+            label B_re:
+            d = env_cxa_find_matching_catch_4(678244, 0);
+            g_b;
+            label B_qe:
+          }
+      free(b);
+      goto B_t;
+      label B_w:
+      d = env_cxa_find_matching_catch_4(678244, 0);
+      c = g_b;
+      goto B_r;
+      label B_v:
+      c = (841208[0]:int)[0]:int;
+      844896[0]:int = 0;
+      b = env_invoke_ii(2, 1828);
+      d = 844896[0]:int;
+      844896[0]:int = 0;
+      if (d != 1) {
+        844896[0]:int = 0;
+        c = env_invoke_iii(18553, b, c);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) {
+          d = env_cxa_find_matching_catch_4(678244, 0);
+          c = g_b;
+          free(b);
+          goto B_t;
+        }
+        d = 841208[0]:int;
+        b = d[5]:int;
+        d[5]:int = c;
+        if (b) {
+          free(f_mfu(b));
+          d = 841208[0]:int;
+        }
+        c = d[0]:int;
+        844896[0]:int = 0;
+        a = env_invoke_ii(2, 28);
+        b = 844896[0]:int;
+        844896[0]:int = 0;
+        if (b == 1) goto B_cf;
+        844896[0]:int = 0;
+        b = 
+          env_invoke_iiiii(18554, a, f = select_if(c + 288, 0, c), 12389, 1);
+        c = 844896[0]:int;
+        844896[0]:int = 0;
+        if (c == 1) goto B_bf;
+        844896[0]:int = 0;
+        e[4]:int = b;
+        env_invoke_vii(18555, d + 8, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        c = 841208[0]:int;
+        a = env_invoke_ii(2, 28);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        b = env_invoke_iiiii(18554, a, f, 30842, 1);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_bf;
+        844896[0]:int = 0;
+        e[4]:int = b;
+        env_invoke_vii(18555, c + 8, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        c = 841208[0]:int;
+        a = env_invoke_ii(2, 28);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        b = env_invoke_iiiii(18554, a, f, 27972, 1);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_bf;
+        844896[0]:int = 0;
+        e[4]:int = b;
+        env_invoke_vii(18555, c + 8, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        c = 841208[0]:int;
+        a = env_invoke_ii(2, 28);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        b = env_invoke_iiiii(18554, a, f, 45910, 1);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_bf;
+        844896[0]:int = 0;
+        e[4]:int = b;
+        env_invoke_vii(18555, c + 8, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        c = 841208[0]:int;
+        a = env_invoke_ii(2, 28);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        b = env_invoke_iiiii(18554, a, f, 5561, 1);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_bf;
+        844896[0]:int = 0;
+        e[4]:int = b;
+        env_invoke_vii(18555, c + 8, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        c = 841208[0]:int;
+        a = env_invoke_ii(2, 28);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        b = env_invoke_iiiii(18554, a, f, 45897, 1);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_bf;
+        844896[0]:int = 0;
+        e[4]:int = b;
+        env_invoke_vii(18555, c + 8, e + 16);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d == 1) goto B_cf;
+        844896[0]:int = 0;
+        c = 841208[0]:int;
+        b = env_invoke_ii(2, 28);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d != 1) goto B_af;
+        goto B_we;
+        label B_cf:
+        env_cxa_find_matching_catch_4(678244, 0);
+        goto B_u;
+        label B_bf:
+        d = env_cxa_find_matching_catch_4(678244, 0);
+        c = g_b;
+        free(a);
+        goto B_t;
+        label B_af:
+        844896[0]:int = 0;
+        a = env_invoke_iiiii(18554, b, f, 40432, 0);
+        d = 844896[0]:int;
+        844896[0]:int = 0;
+        if (d != 1) {
+          844896[0]:int = 0;
+          e[4]:int = a;
+          env_invoke_vii(18555, c + 8, e + 16);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_we;
+          d = 841208[0]:int;
+          c = d[8]:int;
+          d = d[0]:int;
+          844896[0]:int = 0;
+          env_invoke_vii(18556, d, c);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_df;
+          d = (841208[0]:int)[0]:int;
+          844896[0]:int = 0;
+          c = env_invoke_ii(4381, d);
+          d = 844896[0]:int;
+          844896[0]:int = 0;
+          if (d == 1) goto B_df;
+          c[51]:int = 841208[0]:int + 44;
+          if (e[287]:byte < 0) { free(e[69]:int) }
+          if (e[300]:ubyte) { f_kjt(e[74]:int) }
+          d = e[73]:int;
+          if (eqz(d)) goto B_hf;
+          d[1]:int = (c = d[1]:int) - 1;
+          if (c) goto B_hf;
+          call_indirect(d, (d[0]:int)[2]:int);
+          f_zpv(d);
+          label B_hf:
+          d = 0;
+          844896[0]:int = 0;
+          var l:double = env_invoke_d(18557);
+          c = 844896[0]:int;
+          844896[0]:int = 0;
+          if (c == 1) goto B_c;
+          (841208[0]:int)[75]:double = l;
+          goto B_a;
+        }
+        d = env_cxa_find_matching_catch_4(678244, 0);
+        c = g_b;
+        free(b);
+        goto B_t;
+        label B_df:
+        env_cxa_find_matching_catch_4(678244, 0);
+        goto B_u;
+      }
+      env_cxa_find_matching_catch_4(678244, 0);
+      goto B_u;
+      label B_we:
+      env_cxa_find_matching_catch_4(678244, 0);
+      label B_u:
+    }
+  c = g_b;
+  label B_t:
+  if (e[287]:byte >= 0) goto B_s;
+  free(e[69]:int);
+  label B_s:
+  f_ekc(e + 288);
+  goto B_b;
+  label B_r:
+  free(f_itj(f));
+  goto B_b;
+  label B_c:
+  d = env_cxa_find_matching_catch_4(678244, 0);
+  c = g_b;
+  label B_b:
+  b = env_llvm_eh_typeid_for(678244);
+  d = env_cxa_begin_catch(d);
+  if (b == c) {
+    844896[0]:int = 0;
+    env_invoke_vii(18558, 12417, d);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d == 1) goto B_jf;
+    goto B_if;
+  }
+  f_sju(112086, 36, 1, d_YehNoerrorinformationIllegal[23@4]:int);
+  goto B_if;
+  label B_jf:
+  e = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) {
+    env_cxa_find_matching_catch_3(0);
+    f_auv();
+    unreachable;
+  }
+  env_resumeException(e);
+  unreachable;
+  label B_if:
+  env_cxa_end_catch();
+  d = -1;
+  label B_a:
+  g_a = e + 304;
+  return d;
+}
+
+// wasm function 14363 (f_lfu)
+function f_lfu(a:{ a:int, b:int, c:int }, b:int_ptr) {
+  var g:int;
+  var f:int;
+  var e:int_ptr;
+  var c:int_ptr;
+  c = a.b;
+  var d:int = c - (g = a.a) >> 2;
+  e = d + 1;
+  if (e < 1073741824) {
+    e = 
+      (d << 2) +
+      (f = if (d = select_if(1073741823,
+                             select_if(f = (d = a.c - g) >> 1, e, e < f),
+                             d >= 2147483644)) {
+             if (d >= 1073741824) goto B_c;
+             f_fqv(d << 2);
+           } else {
+             0
+           });
+    e[0] = b[0];
+    f = f + (d << 2);
+    b = e + 4;
+    if (c == g) goto B_b;
+    loop L_f {
+      c = c - 4;
+      d = c[0];
+      c[0] = 0;
+      e = e - 4;
+      e[0] = d;
+      if (c != g) continue L_f;
+    }
+    a.c = f;
+    c = a.b;
+    a.b = b;
+    d = a.a;
+    a.a = e;
+    if (c == d) goto B_a;
+    loop L_g {
+      c = c - 4;
+      e = c[0];
+      c[0] = 0;
+      if (e) { call_indirect(e, (e[0])[2]:int) }
+      if (c != d) continue L_g;
+    }
+    c = d;
+    goto B_a;
+  }
+  f_ch(a);
+  unreachable;
+  label B_c:
+  f_vg();
+  unreachable;
+  label B_b:
+  a.c = f;
+  a.b = b;
+  a.a = e;
+  label B_a:
+  if (c) { free(c) }
+}
+
+// wasm function 14364 (f_mfu)
+function f_mfu(a:int):int {
+  f_xqd(a + 1800);
+  f_xqd(a + 1772);
+  f_xqd(a + 1744);
+  f_xqd(a + 1716);
+  f_xqd(a + 1688);
+  f_xqd(a + 1660);
+  f_xqd(a + 1632);
+  f_xqd(a + 1604);
+  f_xqd(a + 1576);
+  f_xqd(a + 1548);
+  f_xqd(a + 1520);
+  f_xqd(a + 1492);
+  f_xqd(a + 1464);
+  f_xqd(a + 1436);
+  f_xqd(a + 1408);
+  f_xqd(a + 1380);
+  f_xqd(a + 1352);
+  f_xqd(a + 1324);
+  f_xqd(a + 1296);
+  f_xqd(a + 1268);
+  f_xqd(a + 1240);
+  f_xqd(a + 1212);
+  f_xqd(a + 1184);
+  f_xqd(a + 1156);
+  f_xqd(a + 1128);
+  f_xqd(a + 1100);
+  f_kyi(a + 1084);
+  f_kyi(a + 1068);
+  f_kyi(a + 1056);
+  f_kyi(a + 1040);
+  f_kyi(a + 1024);
+  f_xqd(a + 996);
+  f_xqd(a + 968);
+  f_xqd(a + 940);
+  f_kyi(a + 924);
+  f_kyi(a + 908);
+  f_kod(a + 872);
+  f_kod(a + 836);
+  f_kod(a + 800);
+  f_kod(a + 764);
+  f_kod(a + 728);
+  f_kod(a + 688);
+  f_kod(a + 648);
+  f_xqd(a + 620);
+  f_kod(a + 584);
+  f_kod(a + 544);
+  f_kod(a + 504);
+  f_kod(a + 464);
+  f_kod(a + 428);
+  f_kod(a + 392);
+  f_kod(a + 356);
+  f_kod(a + 320);
+  f_kyi(a + 304);
+  f_kyi(a + 288);
+  f_kod(a + 252);
+  f_kod(a + 216);
+  f_kod(a + 180);
+  f_kod(a + 144);
+  f_kod(a + 108);
+  f_xqd(a + 80);
+  f_kod(a + 40);
+  return f_kod(a);
+}
+
+// wasm function 14365 (f_nfu)
+function f_nfu(a:int, b:int, c:int, d:int):int {
+  var e:int;
+  var h:int;
+  var g:int = g_a - 16;
+  g_a = g;
+  var f:int = f_emu(c);
+  if (f < 2147483632) {
+    if (f >= 11) {
+      h = (f | 15) + 1;
+      e = f_fqv(h);
+      g[3]:int = h | -2147483648;
+      g[1]:int = e;
+      g[2]:int = f;
+      goto B_c;
+    }
+    g[15]:byte = f;
+    e = g + 4;
+    if (eqz(f)) goto B_b;
+    label B_c:
+    f_eiu(e, c, f);
+    label B_b:
+    (e + f)[0]:byte = 0;
+    844896[0]:int = 0;
+    f = env_invoke_iiii(2096, a, b, g + 4);
+    e = 844896[0]:int;
+    844896[0]:int = 0;
+    if (e != 1) {
+      if (g[15]:byte < 0) { free(g[1]:int) }
+      f[0]:int = 645996;
+      b = f + 12;
+      e = f_emu(c);
+      if (e >= 2147483632) {
+        844896[0]:int = 0;
+        env_invoke_vi(1, b);
+        g = 844896[0]:int;
+        844896[0]:int = 0;
+        if (g == 1) goto B_f;
+        unreachable;
+      }
+      if (e >= 11) {
+        844896[0]:int = 0;
+        b = env_invoke_ii(2, h = (e | 15) + 1);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_f;
+        f[3]:int = b;
+        f[5]:int = h | -2147483648;
+        f[4]:int = e;
+        goto B_k;
+      }
+      f[23]:byte = e;
+      if (eqz(e)) goto B_j;
+      label B_k:
+      f_fiu(b, c, e);
+      label B_j:
+      (b + e)[0]:byte = 0;
+      f[24]:byte = d;
+      g_a = g + 16;
+      return f;
+    }
+    e = env_cxa_find_matching_catch();
+    if (g[15]:byte >= 0) goto B_e;
+    free(g[1]:int);
+    env_resumeException(e);
+    unreachable;
+    label B_f:
+    e = env_cxa_find_matching_catch();
+    f_kyi(f);
+    label B_e:
+    env_resumeException(e);
+    unreachable;
+  }
+  f_ge(g + 4);
+  return unreachable;
+}
+
+// wasm function 14366 (f_ofu)
+function f_ofu(a:{ a:int, b:int, c:int }, b:int_ptr) {
+  var d:int_ptr;
+  var g:int;
+  var e:int;
+  var f:int;
+  var c:int_ptr = a.b;
+  if (c < (d = a.c)) {
+    c[0] = b[0];
+    a.b = c + 4;
+    return ;
+  }
+  f = c - (g = a.a) >> 2;
+  e = f + 1;
+  if (e < 1073741824) {
+    d = (f << 2) +
+        (f = if (e = select_if(1073741823,
+                               select_if(f = (d = d - g) >> 1, e, e < f),
+                               d >= 2147483644)) {
+               if (e >= 1073741824) goto B_d;
+               f_fqv(e << 2);
+             } else {
+               0
+             });
+    d[0] = b[0];
+    e = f + (e << 2);
+    f = d + 4;
+    if (c == g) goto B_c;
+    loop L_g {
+      c = c - 4;
+      b = c[0];
+      c[0] = 0;
+      d = d - 4;
+      d[0] = b;
+      if (c != g) continue L_g;
+    }
+    a.c = e;
+    b = a.b;
+    a.b = f;
+    c = a.a;
+    a.a = d;
+    if (b == c) goto B_b;
+    loop L_h {
+      b = b - 4;
+      d = b[0];
+      b[0] = 0;
+      if (d) { call_indirect(d, (d[0])[2]:int) }
+      if (b != c) continue L_h;
+    }
+    goto B_b;
+  }
+  f_ch(a);
+  unreachable;
+  label B_d:
+  f_vg();
+  unreachable;
+  label B_c:
+  a.c = e;
+  a.b = f;
+  a.a = d;
+  label B_b:
+  if (c) { free(c) }
+}
+
+// wasm function 14367 (f_pfu)
+function f_pfu(a:int, b:int_ptr) {
+  var c:{ a:int, b:int } = g_a - 16;
+  g_a = c;
+  c.b = call_indirect(b, (b[0])[2]:int);
+  c.a = a;
+  b = d_YehNoerrorinformationIllegal[23@4]:int;
+  f_bju(b, 111752, c);
+  f_wiu(b);
+  g_a = c + 16;
+}
+
+// wasm function 14368 (rbx_frame)
+export function rbx_frame():int {
+  var o:double;
+  var c:int;
+  var e:int;
+  var p:double;
+  var f:int;
+  var b:int;
+  var a:int;
+  var d:int = g_a - 32;
+  g_a = d;
+  if (eqz(841208[0]:int)) goto B_c;
+  844896[0]:int = 0;
+  var q:double = env_invoke_d(18559);
+  a = 844896[0]:int;
+  844896[0]:int = 0;
+  b = 
+    {
+      if (a != 1) {
+        a = 841208[0]:int;
+        f = a[152]:int;
+        a = a[0]:int;
+        844896[0]:int = 0;
+        b = env_invoke_ii(615, a);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (eqz(b)) goto B_o;
+        844896[0]:int = 0;
+        p = env_invoke_d(18557);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (p < (o = (a = 841208[0]:int)[75]:double)) goto B_o;
+        if (p - o > 0.25) {
+          a[75]:double = p;
+          o = p;
+        }
+        844896[0]:int = 0;
+        c = env_invoke_iiid(18560, b, a, o);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (eqz(c)) goto B_o;
+        a = 841208[0]:int;
+        a[75]:double = a[75]:double + f64_promote_f32(b[103]:float);
+        a[152]:int = a[152]:int + 1;
+        844896[0]:int = 0;
+        p = env_invoke_d(18557);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (p < (o = (a = 841208[0]:int)[75]:double)) goto B_o;
+        if (p - o > 0.25) {
+          a[75]:double = p;
+          o = p;
+        }
+        844896[0]:int = 0;
+        c = env_invoke_iiid(18560, b, a, o);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (eqz(c)) goto B_o;
+        a = 841208[0]:int;
+        a[75]:double = a[75]:double + f64_promote_f32(b[103]:float);
+        a[152]:int = a[152]:int + 1;
+        844896[0]:int = 0;
+        p = env_invoke_d(18557);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (p < (o = (a = 841208[0]:int)[75]:double)) goto B_o;
+        if (p - o > 0.25) {
+          a[75]:double = p;
+          o = p;
+        }
+        844896[0]:int = 0;
+        c = env_invoke_iiid(18560, b, a, o);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (eqz(c)) goto B_o;
+        a = 841208[0]:int;
+        a[75]:double = a[75]:double + f64_promote_f32(b[103]:float);
+        a[152]:int = a[152]:int + 1;
+        844896[0]:int = 0;
+        p = env_invoke_d(18557);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (p < (o = (a = 841208[0]:int)[75]:double)) goto B_o;
+        if (p - o > 0.25) {
+          a[75]:double = p;
+          o = p;
+        }
+        844896[0]:int = 0;
+        c = env_invoke_iiid(18560, b, a, o);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_m;
+        if (eqz(c)) goto B_o;
+        a = 841208[0]:int;
+        a[75]:double = a[75]:double + f64_promote_f32(b[103]:float);
+        a[152]:int = a[152]:int + 1;
+        label B_o:
+        844896[0]:int = 0;
+        p = env_invoke_d(18559);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_l;
+        a = 841208[0]:int;
+        b = a[6]:int;
+        if (b != 787132[0]:int) {
+          a = (b[0]:int)[38]:int;
+          844896[0]:int = 0;
+          env_invoke_vi(a, b);
+          a = 844896[0]:int;
+          844896[0]:int = 0;
+          if (a == 1) goto B_l;
+          787132[0]:int = b;
+          a = 841208[0]:int;
+        }
+        b = a[0]:int;
+        a = a[1]:int;
+        if (a) { a[1]:int = a[1]:int + 1 }
+        d[7]:int = a;
+        d[6]:int = b;
+        d[1]:long = 0L;
+        d[13]:long@1 = 0L;
+        844896[0]:int = 0;
+        env_invoke_vii(2895, d + 8, b);
+        b = 844896[0]:int;
+        844896[0]:int = 0;
+        b = 
+          {
+            if (b != 1) {
+              if (eqz(a)) goto B_ba;
+              a[1]:int = (b = a[1]:int) - 1;
+              if (b) goto B_ba;
+              call_indirect(a, (a[0]:int)[2]:int);
+              f_zpv(a);
+              label B_ba:
+              b = (841208[0]:int)[0]:int;
+              a = b[106]:int;
+              844896[0]:int = 0;
+              env_invoke_vi(4365, a + 88);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_w;
+              a = b[106]:int;
+              844896[0]:int = 0;
+              env_invoke_vi(4367, a + 88);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_w;
+              844896[0]:int = 0;
+              a = env_invoke_ii(615, b);
+              b = 844896[0]:int;
+              844896[0]:int = 0;
+              if (b == 1) goto B_w;
+              if (a) {
+                o = a[58]:double;
+                b = a[115]:int;
+                var s:float = a[103]:float;
+                844896[0]:int = 0;
+                env_invoke_vidd(18561, b, o, f64_promote_f32(s));
+                a = 844896[0]:int;
+                844896[0]:int = 0;
+                if (a == 1) goto B_w;
+              }
+              c = (841208[0]:int)[7]:int;
+              844896[0]:int = 0;
+              env_invoke_vi(18441, c);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_y;
+              a = (841208[0]:int)[9]:int;
+              b = (a[0]:int)[5]:int;
+              844896[0]:int = 0;
+              env_invoke_viffif(b, a, 100.0f, 100.0f, 0, 20.0f);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_y;
+              844896[0]:int = 0;
+              env_invoke_vi(13446, 5888);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_y;
+              a = (841208[0]:int)[9]:int;
+              b = (a[0]:int)[2]:int;
+              844896[0]:int = 0;
+              env_invoke_vii(b, a, c);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_y;
+              844896[0]:int = 0;
+              env_invoke_vi(13446, 5888);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_y;
+              a = 841208[0]:int;
+              b = a[8]:int;
+              a = a[0]:int;
+              844896[0]:int = 0;
+              env_invoke_vii(18562, a, b);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_y;
+              if ((841208[0]:int)[612]:ubyte) goto B_z;
+              844896[0]:int = 0;
+              env_invoke_vi(11891, c);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_da;
+              a = 841208[0]:int;
+              b = a[8]:int;
+              e = a[0]:int;
+              844896[0]:int = 0;
+              env_invoke_viii(18563, e, b, a + 592);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_da;
+              844896[0]:int = 0;
+              env_invoke_vi(11901, c);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a != 1) goto B_z;
+              label B_da:
+              b = env_cxa_find_matching_catch_3(678244);
+              a = g_b;
+              if (a != env_llvm_eh_typeid_for(678244)) goto B_f;
+              a = env_cxa_begin_catch(b);
+              844896[0]:int = 0;
+              env_invoke_vii(18558, 49990, a);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_v;
+              (841208[0]:int)[612]:byte = 1;
+              844896[0]:int = 0;
+              env_invoke_vi(11901, c);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a == 1) goto B_v;
+              844896[0]:int = 0;
+              env_invoke_v(15);
+              a = 844896[0]:int;
+              844896[0]:int = 0;
+              if (a != 1) goto B_z;
+              env_cxa_find_matching_catch_3(678244);
+              goto B_x;
+            }
+            b = env_cxa_find_matching_catch_3(678244);
+            a = g_b;
+            if (d[20]:ubyte) { f_kjt(d[4]:int) }
+            f_le(d + 8);
+            f_le(d + 24);
+            goto B_d;
+            label B_z:
+            844896[0]:int = 0;
+            env_invoke_vi(11854, c);
+            a = 844896[0]:int;
+            844896[0]:int = 0;
+            if (a == 1) goto B_y;
+            844896[0]:int = 0;
+            f_wsb();
+            a = 844896[0]:int;
+            844896[0]:int = 0;
+            if (a == 1) goto B_g;
+            if (d[20]:ubyte) { f_kjt(d[4]:int) }
+            a = d[3]:int;
+            if (eqz(a)) goto B_ga;
+            a[1]:int = (b = a[1]:int) - 1;
+            if (b) goto B_ga;
+            call_indirect(a, (a[0]:int)[2]:int);
+            f_zpv(a);
+            label B_ga:
+            844896[0]:int = 0;
+            o = env_invoke_d(18559);
+            a = 844896[0]:int;
+            844896[0]:int = 0;
+            if (a == 1) goto B_k;
+            b = (841208[0]:int)[6]:int;
+            c = b[11]:int;
+            e = b[10]:int;
+            a = b[9]:int;
+            844896[0]:int = 0;
+            env_invoke_viiii(18433, a, a, e, c);
+            a = 844896[0]:int;
+            844896[0]:int = 0;
+            if (a == 1) goto B_j;
+            a = b[9]:int;
+            b = b[10]:int * b[11]:int << 2;
+            if (b < 4) goto B_ha;
+            c = b - 4;
+            var g:int = (c >> 2) + 1;
+            e = g & 7;
+            b = 3;
+            if (c >= 28) {
+              var h:int = a + 28;
+              var i:int = a + 24;
+              var j:int = a + 20;
+              var k:int = a + 16;
+              var l:int = a + 12;
+              var m:int = a + 8;
+              var n:int = a + 4;
+              g = g & 2147483640;
+              c = 0;
+              loop L_ja {
+                (a + b)[0]:byte = 255;
+                (b + n)[0]:byte = 255;
+                (b + m)[0]:byte = 255;
+                (b + l)[0]:byte = 255;
+                (b + k)[0]:byte = 255;
+                (b + j)[0]:byte = 255;
+                (b + i)[0]:byte = 255;
+                (b + h)[0]:byte = 255;
+                b = b + 32;
+                c = c + 8;
+                if (c != g) continue L_ja;
+              }
+            }
+            if (eqz(e)) goto B_ha;
+            c = 0;
+            loop L_ka {
+              (a + b)[0]:byte = 255;
+              b = b + 4;
+              c = c + 1;
+              if (c != e) continue L_ka;
+            }
+            label B_ha:
+            844896[0]:int = 0;
+            var r:double = env_invoke_d(18559);
+            b = 844896[0]:int;
+            844896[0]:int = 0;
+            if (b == 1) goto B_i;
+            841216[0]:double = (p - q - (q = 841216[0]:double)) * 0.1 + q;
+            b = (841208[0]:int)[152]:int;
+            841232[0]:double = (o - p - (q = 841232[0]:double)) * 0.1 + q;
+            841240[0]:double = (r - o - (q = 841240[0]:double)) * 0.1 + q;
+            841224[0]:double =
+              (f64_convert_i32_s(b - f) - (q = 841224[0]:double)) * 0.1 + q;
+            goto B_c;
+            label B_y:
+            env_cxa_find_matching_catch_3(678244);
+            label B_x:
+          }
+        a = g_b;
+        goto B_f;
+        label B_w:
+        b = env_cxa_find_matching_catch_3(678244);
+        a = g_b;
+        goto B_e;
+        label B_v:
+        b = env_cxa_find_matching_catch_3(678244);
+        a = g_b;
+        844896[0]:int = 0;
+        env_invoke_v(15);
+        f = 844896[0]:int;
+        844896[0]:int = 0;
+        if (f != 1) goto B_f;
+        env_cxa_find_matching_catch_3(0);
+        f_auv();
+        unreachable;
+      }
+      env_cxa_find_matching_catch_3(678244);
+      goto B_h;
+      label B_m:
+      env_cxa_find_matching_catch_3(678244);
+      goto B_h;
+      label B_l:
+      env_cxa_find_matching_catch_3(678244);
+      goto B_h;
+      label B_k:
+      env_cxa_find_matching_catch_3(678244);
+      goto B_h;
+      label B_j:
+      env_cxa_find_matching_catch_3(678244);
+      goto B_h;
+      label B_i:
+      env_cxa_find_matching_catch_3(678244);
+      label B_h:
+    }
+  a = g_b;
+  goto B_d;
+  label B_g:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+  label B_f:
+  844896[0]:int = 0;
+  f_wsb();
+  f = 844896[0]:int;
+  844896[0]:int = 0;
+  if (f != 1) goto B_e;
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+  label B_e:
+  f_ekc(d + 8);
+  label B_d:
+  if (env_llvm_eh_typeid_for(678244) != a) goto B_a;
+  a = 0;
+  b = env_cxa_begin_catch(b);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 42560, b);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b == 1) goto B_b;
+  env_cxa_end_catch();
+  label B_c:
+  g_a = d + 32;
+  return a;
+  label B_b:
+  b = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  a = 844896[0]:int;
+  844896[0]:int = 0;
+  if (a != 1) goto B_a;
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+  label B_a:
+  env_resumeException(b);
+  return unreachable;
+}
+
+// wasm function 14369 (rbx_show_gui)
+export function rbx_show_gui(a:int) {
+  var b:byte_ptr = 841208[0]:int;
+  if (b) { b[612] = eqz(a) }
+}
+
+// wasm function 14370 (rbx_perf)
+export function rbx_perf(a:int):double {
+  var b:double;
+  br_table[B_e, B_d, B_c, B_b, ..B_a](a)
+  label B_e:
+  return 841216[0]:double;
+  label B_d:
+  return 841232[0]:double;
+  label B_c:
+  return 841240[0]:double;
+  label B_b:
+  b = 841224[0]:double;
+  label B_a:
+  return b;
+}
+
+// wasm function 14371 (rbx_verb_state)
+export function rbx_verb_state(a:{ a:int, b:int }):int {
+  var b:{ a:int, b:int }
+  var c:int = g_a - 32;
+  g_a = c;
+  if (eqz(a)) goto B_a;
+  var d:{ a:int, b:int } = 841208[0]:int;
+  if (eqz(d)) goto B_a;
+  var e:int = d.a;
+  b = d.b;
+  if (b) { b.b = b.b + 1 }
+  c[7]:int = b;
+  c[6]:int = e;
+  c[1]:long = 0L;
+  c[13]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, c + 8, e);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d != 1) {
+    if (eqz(b)) goto B_f;
+    b.b = (d = b.b) - 1;
+    if (d) goto B_f;
+    call_indirect(b, b.a[2]:int);
+    f_zpv(b);
+    label B_f:
+    b = 0;
+    844896[0]:int = 0;
+    a = env_invoke_ii(18565, a);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d == 1) goto B_d;
+    if (a) {
+      b = a.a[3]:int;
+      844896[0]:int = 0;
+      d = env_invoke_ii(b, a);
+      b = 844896[0]:int;
+      844896[0]:int = 0;
+      if (b == 1) goto B_d;
+      b = a.a[4]:int;
+      844896[0]:int = 0;
+      a = env_invoke_ii(b, a);
+      b = 844896[0]:int;
+      844896[0]:int = 0;
+      if (b == 1) goto B_d;
+      b = select_if(4, 0, a) | select_if(3, 1, d);
+    }
+    if (c[20]:ubyte) { f_kjt(c[4]:int) }
+    a = c[3]:int;
+    if (eqz(a)) goto B_a;
+    a.b = (d = a.b) - 1;
+    if (d) goto B_a;
+    call_indirect(a, a.a[2]:int);
+    f_zpv(a);
+    goto B_a;
+  }
+  b = env_cxa_find_matching_catch_3(0);
+  if (c[20]:ubyte) { f_kjt(c[4]:int) }
+  f_le(c + 8);
+  f_le(c + 24);
+  goto B_c;
+  label B_d:
+  b = env_cxa_find_matching_catch_3(0);
+  f_ekc(c + 8);
+  label B_c:
+  env_cxa_begin_catch(b);
+  env_cxa_end_catch();
+  b = 0;
+  label B_a:
+  g_a = c + 32;
+  return b;
+}
+
+// wasm function 14372 (f_ufu)
+function f_ufu(a:int_ptr):int {
+  var f:int;
+  var b:int = g_a - 32;
+  g_a = b;
+  var d:int = (841208[0]:int)[0]:int;
+  var c:int = f_emu(a);
+  if (c < 2147483632) {
+    var e:int = d + 288;
+    if (c >= 11) {
+      f = (c | 15) + 1;
+      d = f_fqv(f);
+      b[7]:int = f | -2147483648;
+      b[5]:int = d;
+      b[6]:int = c;
+      goto B_d;
+    }
+    b[31]:byte = c;
+    d = b + 20;
+    if (eqz(c)) goto B_c;
+    label B_d:
+    f_eiu(d, a, c);
+    label B_c:
+    (c + d)[0]:byte = 0;
+    844896[0]:int = 0;
+    c = env_invoke_iii(4364, e, b + 20);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d != 1) {
+      if (b[31]:byte < 0) { free(b[5]:int) }
+      if (c) goto B_k;
+      d = ((841208[0]:int)[0]:int)[86]:int;
+      c = f_emu(a);
+      if (c >= 2147483632) goto B_a;
+      e = d + 528;
+      if (c >= 11) {
+        f = (c | 15) + 1;
+        d = f_fqv(f);
+        b[4]:int = f | -2147483648;
+        b[2]:int = d;
+        b[3]:int = c;
+        goto B_m;
+      }
+      b[19]:byte = c;
+      d = b + 8;
+      if (eqz(c)) goto B_l;
+      label B_m:
+      f_eiu(d, a, c);
+      label B_l:
+      (c + d)[0]:byte = 0;
+      844896[0]:int = 0;
+      c = env_invoke_iii(4364, e, b + 8);
+      a = 844896[0]:int;
+      844896[0]:int = 0;
+      if (a == 1) goto B_h;
+      if (b[19]:byte >= 0) goto B_k;
+      free(b[2]:int);
+      label B_k:
+      g_a = b + 32;
+      return c;
+    }
+    c = env_cxa_find_matching_catch();
+    a = b + 20;
+    if (b[31]:byte < 0) goto B_g;
+    goto B_f;
+    label B_h:
+    c = env_cxa_find_matching_catch();
+    a = b + 8;
+    if (b[19]:byte >= 0) goto B_f;
+    label B_g:
+    free(a[0]);
+    label B_f:
+    env_resumeException(c);
+    unreachable;
+  }
+  f_ge(b + 20);
+  unreachable;
+  label B_a:
+  f_ge(b + 8);
+  return unreachable;
+}
+
+// wasm function 14373 (rbx_do_verb)
+export function rbx_do_verb(a:{ a:int, b:int }):int {
+  var c:{ a:int, b:int }
+  var b:{ a:int, b:int }
+  var d:int = g_a - 32;
+  g_a = d;
+  if (eqz(a)) goto B_d;
+  b = 841208[0]:int;
+  if (eqz(b)) goto B_d;
+  var e:int = b.a;
+  c = b.b;
+  if (c) { c.b = c.b + 1 }
+  d[7]:int = c;
+  d[6]:int = e;
+  d[1]:long = 0L;
+  d[13]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, d + 8, e);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b != 1) {
+    if (eqz(c)) goto B_i;
+    c.b = (b = c.b) - 1;
+    if (b) goto B_i;
+    call_indirect(c, c.a[2]:int);
+    f_zpv(c);
+    label B_i:
+    c = 0;
+    844896[0]:int = 0;
+    b = env_invoke_ii(18565, a);
+    e = 844896[0]:int;
+    844896[0]:int = 0;
+    if (e == 1) goto B_j;
+    if (eqz(b)) goto B_g;
+    e = b.a[3]:int;
+    844896[0]:int = 0;
+    var f:int = env_invoke_ii(e, b);
+    e = 844896[0]:int;
+    844896[0]:int = 0;
+    if (e == 1) goto B_j;
+    if (eqz(f)) goto B_g;
+    e = b.a[5]:int;
+    c = (841208[0]:int)[0]:int;
+    844896[0]:int = 0;
+    env_invoke_vii(e, b, select_if(c + 308, 0, c));
+    b = 844896[0]:int;
+    844896[0]:int = 0;
+    c = 1;
+    if (b != 1) goto B_g;
+    label B_j:
+    b = env_cxa_find_matching_catch_3(678244);
+    c = g_b;
+    f_ekc(d + 8);
+    goto B_f;
+  }
+  b = env_cxa_find_matching_catch_3(678244);
+  c = g_b;
+  if (d[20]:ubyte) { f_kjt(d[4]:int) }
+  f_le(d + 8);
+  f_le(d + 24);
+  goto B_f;
+  label B_g:
+  if (d[20]:ubyte) { f_kjt(d[4]:int) }
+  a = d[3]:int;
+  if (eqz(a)) goto B_d;
+  a.b = (b = a.b) - 1;
+  if (b) goto B_d;
+  call_indirect(a, a.a[2]:int);
+  f_zpv(a);
+  goto B_d;
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != c) goto B_b;
+  c = 0;
+  b = env_cxa_begin_catch(b);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, a, b);
+  a = 844896[0]:int;
+  844896[0]:int = 0;
+  if (a == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = d + 32;
+  return c;
+  label B_c:
+  b = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_a;
+  label B_b:
+  env_resumeException(b);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14374 (rbx_width)
+export function rbx_width():int {
+  var a:int;
+  var b:int_ptr = 841208[0]:int;
+  return if (b) { b[154] } else { a }
+}
+
+// wasm function 14375 (rbx_height)
+export function rbx_height():int {
+  var a:int;
+  var b:int_ptr = 841208[0]:int;
+  return if (b) { b[155] } else { a }
+}
+
+// wasm function 14376 (rbx_run_lua)
+export function rbx_run_lua(a:int, b:int):int {
+  var c:{ a:int, b:int }
+  var d:int = g_a - 32;
+  g_a = d;
+  var f:int = -1;
+  c = 841208[0]:int;
+  if (eqz(c)) goto B_d;
+  var e:int = c.a;
+  c = c.b;
+  if (c) { c.b = c.b + 1 }
+  d[7]:int = c;
+  d[6]:int = e;
+  d[1]:long = 0L;
+  d[13]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, d + 8, e);
+  e = 844896[0]:int;
+  844896[0]:int = 0;
+  if (e != 1) {
+    if (eqz(c)) goto B_i;
+    c.b = (e = c.b) - 1;
+    if (e) goto B_i;
+    call_indirect(c, c.a[2]:int);
+    f_zpv(c);
+    label B_i:
+    c = (841208[0]:int)[0]:int;
+    844896[0]:int = 0;
+    e = env_invoke_ii(18566, c);
+    c = 844896[0]:int;
+    844896[0]:int = 0;
+    if (c == 1) goto B_g;
+    844896[0]:int = 0;
+    env_invoke_viiii(18567, e, 5, a, select_if(b, 11162, b));
+    c = 844896[0]:int;
+    844896[0]:int = 0;
+    if (c == 1) goto B_g;
+    if (d[20]:ubyte) { f_kjt(d[4]:int) }
+    c = d[3]:int;
+    if (eqz(c)) goto B_k;
+    c.b = (b = c.b) - 1;
+    if (b) goto B_k;
+    call_indirect(c, c.a[2]:int);
+    f_zpv(c);
+    label B_k:
+    f = 0;
+    goto B_d;
+  }
+  c = env_cxa_find_matching_catch_3(678244);
+  e = g_b;
+  if (d[20]:ubyte) { f_kjt(d[4]:int) }
+  f_le(d + 8);
+  f_le(d + 24);
+  goto B_f;
+  label B_g:
+  c = env_cxa_find_matching_catch_3(678244);
+  e = g_b;
+  f_ekc(d + 8);
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != e) goto B_b;
+  c = env_cxa_begin_catch(c);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, select_if(b, 11162, b), c);
+  c = 844896[0]:int;
+  844896[0]:int = 0;
+  if (c == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = d + 32;
+  return f;
+  label B_c:
+  c = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_a;
+  label B_b:
+  env_resumeException(c);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14377 (rbx_load_place)
+export function rbx_load_place(a:int):int {
+  var g:int;
+  var f:int;
+  var b:{ a:int, b:int }
+  var c:int = g_a - 48;
+  g_a = c;
+  var e:int = -1;
+  b = 841208[0]:int;
+  if (eqz(b)) goto B_d;
+  var d:int = b.a;
+  b = b.b;
+  if (b) { b.b = b.b + 1 }
+  c[1]:int = b;
+  c[0]:int = d;
+  c[4]:long = 0L;
+  c[37]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, c + 32, d);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d != 1) {
+    if (eqz(b)) goto B_n;
+    b.b = (d = b.b) - 1;
+    if (d) goto B_n;
+    call_indirect(b, b.a[2]:int);
+    f_zpv(b);
+    label B_n:
+    f = (841208[0]:int)[0]:int;
+    b = f_emu(a);
+    if (b < 2147483632) goto B_l;
+    844896[0]:int = 0;
+    env_invoke_vi(1, c);
+    b = 844896[0]:int;
+    844896[0]:int = 0;
+    if (b == 1) goto B_k;
+    unreachable;
+  }
+  b = env_cxa_find_matching_catch_3(678244);
+  d = g_b;
+  if (c[44]:ubyte) { f_kjt(c[10]:int) }
+  f_le(c + 32);
+  f_le(c);
+  goto B_f;
+  label B_l:
+  if (b >= 11) {
+    844896[0]:int = 0;
+    d = env_invoke_ii(2, g = (b | 15) + 1);
+    var h:int = 844896[0]:int;
+    844896[0]:int = 0;
+    if (h == 1) goto B_k;
+    c[0]:int = d;
+    c[1]:int = b;
+    c[2]:int = g | -2147483648;
+    goto B_q;
+  }
+  c[11]:byte = b;
+  d = c;
+  if (eqz(b)) goto B_p;
+  label B_q:
+  f_eiu(d, a, b);
+  label B_p:
+  (b + d)[0]:byte = 0;
+  844896[0]:int = 0;
+  env_invoke_vii(18568, c + 16, c);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b == 1) goto B_j;
+  844896[0]:int = 0;
+  env_invoke_vii(4418, f, c + 16);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b == 1) goto B_i;
+  if (c[27]:byte < 0) { free(c[4]:int) }
+  if (c[11]:byte < 0) { free(c[0]:int) }
+  if (c[44]:ubyte) { f_kjt(c[10]:int) }
+  b = c[9]:int;
+  if (eqz(b)) goto B_v;
+  b.b = (e = b.b) - 1;
+  if (e) goto B_v;
+  call_indirect(b, b.a[2]:int);
+  f_zpv(b);
+  label B_v:
+  e = 0;
+  goto B_d;
+  label B_k:
+  b = env_cxa_find_matching_catch_3(678244);
+  d = g_b;
+  goto B_g;
+  label B_j:
+  b = env_cxa_find_matching_catch_3(678244);
+  d = g_b;
+  goto B_h;
+  label B_i:
+  b = env_cxa_find_matching_catch_3(678244);
+  d = g_b;
+  if (c[27]:byte >= 0) goto B_h;
+  free(c[4]:int);
+  label B_h:
+  if (c[11]:byte >= 0) goto B_g;
+  free(c[0]:int);
+  label B_g:
+  f_ekc(c + 32);
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != d) goto B_b;
+  b = env_cxa_begin_catch(b);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 46626, b);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = c + 48;
+  return e;
+  label B_c:
+  b = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  c = 844896[0]:int;
+  844896[0]:int = 0;
+  if (c == 1) goto B_a;
+  label B_b:
+  env_resumeException(b);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14378 (rbx_set_running)
+export function rbx_set_running(a:int):int {
+  var d:int = g_a - 32;
+  g_a = d;
+  var b:{ a:int, b:int } = -1;
+  var c:int = 841208[0]:int;
+  if (eqz(c)) goto B_d;
+  var e:int = c[0]:int;
+  b = c[1]:int;
+  if (b) { b.b = b.b + 1 }
+  d[7]:int = b;
+  d[6]:int = e;
+  d[1]:long = 0L;
+  d[13]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, d + 8, e);
+  c = 844896[0]:int;
+  844896[0]:int = 0;
+  if (c != 1) {
+    if (eqz(b)) goto B_k;
+    b.b = (c = b.b) - 1;
+    if (c) goto B_k;
+    call_indirect(b, b.a[2]:int);
+    f_zpv(b);
+    label B_k:
+    b = (841208[0]:int)[0]:int;
+    844896[0]:int = 0;
+    c = env_invoke_ii(615, b);
+    b = 844896[0]:int;
+    844896[0]:int = 0;
+    if (b == 1) goto B_g;
+    if (c) goto B_i;
+    b = -1;
+    goto B_h;
+  }
+  b = env_cxa_find_matching_catch_3(678244);
+  c = g_b;
+  if (d[20]:ubyte) { f_kjt(d[4]:int) }
+  f_le(d + 8);
+  f_le(d + 24);
+  goto B_f;
+  label B_i:
+  e = if (a) {
+        b = 0;
+        if (c[472]:ubyte) goto B_h;
+        1;
+      } else {
+        2
+      }
+  b = 0;
+  844896[0]:int = 0;
+  env_invoke_vii(18569, c, e);
+  c = 844896[0]:int;
+  844896[0]:int = 0;
+  if (c == 1) goto B_g;
+  label B_h:
+  if (d[20]:ubyte) { f_kjt(d[4]:int) }
+  c = d[3]:int;
+  if (eqz(c)) goto B_d;
+  c[1]:int = (e = c[1]:int) - 1;
+  if (e) goto B_d;
+  call_indirect(c, (c[0]:int)[2]:int);
+  f_zpv(c);
+  goto B_d;
+  label B_g:
+  b = env_cxa_find_matching_catch_3(678244);
+  c = g_b;
+  f_ekc(d + 8);
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != c) goto B_b;
+  b = env_cxa_begin_catch(b);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 37694, b);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b == 1) goto B_c;
+  env_cxa_end_catch();
+  b = -1;
+  label B_d:
+  g_a = d + 32;
+  return b;
+  label B_c:
+  b = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_a;
+  label B_b:
+  env_resumeException(b);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14379 (rbx_is_running)
+export function rbx_is_running():int {
+  var b:{ a:int, b:int }
+  var c:int = g_a - 32;
+  g_a = c;
+  var a:int_ptr = 841208[0]:int;
+  if (eqz(a)) goto B_c;
+  var d:int = a[0];
+  b = a[1];
+  if (b) { b.b = b.b + 1 }
+  c[7]:int = b;
+  c[6]:int = d;
+  c[1]:long = 0L;
+  c[13]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, c + 8, d);
+  a = 844896[0]:int;
+  844896[0]:int = 0;
+  if (a == 1) goto B_b;
+  if (eqz(b)) goto B_e;
+  b.b = (a = b.b) - 1;
+  if (a) goto B_e;
+  call_indirect(b, b.a[2]:int);
+  f_zpv(b);
+  label B_e:
+  b = 0;
+  a = (841208[0]:int)[0]:int;
+  844896[0]:int = 0;
+  a = env_invoke_ii(615, a);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_a;
+  if (a) { b = a[71] == 1 }
+  if (c[20]:ubyte) { f_kjt(c[4]:int) }
+  a = c[3]:int;
+  if (eqz(a)) goto B_c;
+  a[1] = (d = a[1]) - 1;
+  if (d) goto B_c;
+  call_indirect(a, (a[0])[2]:int);
+  f_zpv(a);
+  label B_c:
+  g_a = c + 32;
+  return b;
+  label B_b:
+  b = env_cxa_find_matching_catch();
+  if (c[20]:ubyte) { f_kjt(c[4]:int) }
+  f_le(c + 8);
+  f_le(c + 24);
+  env_resumeException(b);
+  unreachable;
+  label B_a:
+  b = env_cxa_find_matching_catch();
+  f_ekc(c + 8);
+  env_resumeException(b);
+  return unreachable;
+}
+
+// wasm function 14380 (rbx_play_solo)
+export function rbx_play_solo():int {
+  var e:int;
+  var a:{ a:int, b:int }
+  var c:int = g_a - 32;
+  g_a = c;
+  var d:int = -1;
+  a = 841208[0]:int;
+  if (eqz(a)) goto B_d;
+  var b:int = a.a;
+  a = a.b;
+  if (a) { a.b = a.b + 1 }
+  c[7]:int = a;
+  c[6]:int = b;
+  c[1]:long = 0L;
+  c[13]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, c + 8, b);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  a = {
+        if (b != 1) {
+          if (eqz(a)) goto B_q;
+          a.b = (b = a.b) - 1;
+          if (b) goto B_q;
+          call_indirect(a, a.a[2]:int);
+          f_zpv(a);
+          label B_q:
+          844896[0]:int = 0;
+          a = env_invoke_ii(2, 4);
+          b = 844896[0]:int;
+          844896[0]:int = 0;
+          if (b == 1) goto B_m;
+          a.a = 5;
+          if (eqz(758296[0]:ubyte & 1)) {
+            f_buv(18570);
+            758296[0]:byte = 1;
+          }
+          c[1]:int = 758292[0]:int;
+          758292[0]:int = 0;
+          if (eqz(758296[0]:ubyte & 1)) goto B_o;
+          758292[0]:int = a;
+          goto B_n;
+        }
+        a = env_cxa_find_matching_catch_3(678244);
+        b = g_b;
+        if (c[20]:ubyte) { f_kjt(c[4]:int) }
+        f_le(c + 8);
+        f_le(c + 24);
+        goto B_f;
+        label B_o:
+        f_buv(18570);
+        758296[0]:byte = 1;
+        b = 758292[0]:int;
+        758292[0]:int = a;
+        if (eqz(b)) goto B_n;
+        free(b);
+        label B_n:
+        a = (841208[0]:int)[0]:int;
+        844896[0]:int = 0;
+        b = env_invoke_ii(18571, a);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_i;
+        a = b[69]:int;
+        if (a) goto B_t;
+        844896[0]:int = 0;
+        env_invoke_viii(17081, c + 24, b, 0);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_k;
+        a = c[6]:int;
+        b = c[7]:int;
+        if (eqz(b)) goto B_t;
+        b[1]:int = (e = b[1]:int) - 1;
+        if (e) goto B_t;
+        call_indirect(b, (b[0]:int)[2]:int);
+        f_zpv(b);
+        label B_t:
+        844896[0]:int = 0;
+        env_invoke_vi(16914, a);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a == 1) goto B_l;
+        a = (841208[0]:int)[0]:int;
+        844896[0]:int = 0;
+        b = env_invoke_ii(615, a);
+        a = 844896[0]:int;
+        844896[0]:int = 0;
+        if (a != 1) {
+          if (eqz(b)) goto B_j;
+          if (b[472]:ubyte) goto B_j;
+          844896[0]:int = 0;
+          env_invoke_vii(18569, b, 1);
+          a = 844896[0]:int;
+          844896[0]:int = 0;
+          if (a != 1) goto B_j;
+        }
+        env_cxa_find_matching_catch_3(678244);
+        goto B_h;
+        label B_m:
+        a = env_cxa_find_matching_catch_3(678244);
+        b = g_b;
+        goto B_g;
+        label B_l:
+        env_cxa_find_matching_catch_3(678244);
+        goto B_h;
+        label B_k:
+        env_cxa_find_matching_catch_3(678244);
+        goto B_h;
+        label B_j:
+        if (eqz(758296[0]:ubyte & 1)) {
+          f_buv(18570);
+          758296[0]:byte = 1;
+        }
+        a = 758292[0]:int;
+        758292[0]:int = c[1]:int;
+        if (a) { free(a) }
+        if (c[20]:ubyte) { f_kjt(c[4]:int) }
+        a = c[3]:int;
+        if (eqz(a)) goto B_y;
+        a.b = (d = a.b) - 1;
+        if (d) goto B_y;
+        call_indirect(a, a.a[2]:int);
+        f_zpv(a);
+        label B_y:
+        d = 0;
+        goto B_d;
+        label B_i:
+        env_cxa_find_matching_catch_3(678244);
+        label B_h:
+      }
+  b = g_b;
+  f_bva(c + 4);
+  label B_g:
+  f_ekc(c + 8);
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != b) goto B_b;
+  a = env_cxa_begin_catch(a);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 28415, a);
+  a = 844896[0]:int;
+  844896[0]:int = 0;
+  if (a == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = c + 32;
+  return d;
+  label B_c:
+  a = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  c = 844896[0]:int;
+  844896[0]:int = 0;
+  if (c == 1) goto B_a;
+  label B_b:
+  env_resumeException(a);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14381 (rbx_mouse)
+export function rbx_mouse(a:int, b:int, c:int) {
+  var d:int;
+  var e:int = g_a - 48;
+  g_a = e;
+  d = 841208[0]:int;
+  if (eqz(d)) goto B_d;
+  d[18]:float = f32_convert_i32_s(c);
+  d[17]:float = f32_convert_i32_s(b);
+  var f:int = d[0]:int;
+  d = d[1]:int;
+  if (d) { d[1]:int = d[1]:int + 1 }
+  e[3]:int = d;
+  e[2]:int = f;
+  e[4]:long = 0L;
+  e[37]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, e + 32, f);
+  f = 844896[0]:int;
+  844896[0]:int = 0;
+  if (f != 1) {
+    if (eqz(d)) goto B_i;
+    d[1]:int = (f = d[1]:int) - 1;
+    if (f) goto B_i;
+    call_indirect(d, (d[0]:int)[2]:int);
+    f_zpv(d);
+    label B_i:
+    d = 841208[0]:int;
+    f = d[0]:int;
+    var g:int = d[308]:ushort;
+    var h:int = d[155]:int;
+    e[5]:int = 0;
+    e[4]:int = (b & 65535) | c << 16;
+    e[3]:int = d + 44;
+    e[2]:int = a;
+    844896[0]:int = 0;
+    e[6]:int = g | h << 16;
+    env_invoke_vii(18572, f, e + 8);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d == 1) goto B_g;
+    if (e[44]:ubyte) { f_kjt(e[10]:int) }
+    d = e[9]:int;
+    if (eqz(d)) goto B_d;
+    d[1]:int = (c = d[1]:int) - 1;
+    if (c) goto B_d;
+    call_indirect(d, (d[0]:int)[2]:int);
+    f_zpv(d);
+    goto B_d;
+  }
+  d = env_cxa_find_matching_catch_3(678244);
+  c = g_b;
+  if (e[44]:ubyte) { f_kjt(e[10]:int) }
+  f_le(e + 32);
+  f_le(e + 8);
+  goto B_f;
+  label B_g:
+  d = env_cxa_find_matching_catch_3(678244);
+  c = g_b;
+  f_ekc(e + 32);
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != c) goto B_b;
+  d = env_cxa_begin_catch(d);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 40422, d);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = e + 48;
+  return ;
+  label B_c:
+  d = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  e = 844896[0]:int;
+  844896[0]:int = 0;
+  if (e == 1) goto B_a;
+  label B_b:
+  env_resumeException(d);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+}
+
+// wasm function 14382 (rbx_mouse_delta)
+export function rbx_mouse_delta(a:int, b:int) {
+  var c:int;
+  var d:int = g_a - 48;
+  g_a = d;
+  c = 841208[0]:int;
+  if (eqz(c)) goto B_d;
+  var e:int = c[0]:int;
+  c = c[1]:int;
+  if (c) { c[1]:int = c[1]:int + 1 }
+  d[3]:int = c;
+  d[2]:int = e;
+  d[4]:long = 0L;
+  d[37]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, d + 32, e);
+  e = 844896[0]:int;
+  844896[0]:int = 0;
+  c = {
+        if (e != 1) {
+          if (eqz(c)) goto B_k;
+          c[1]:int = (e = c[1]:int) - 1;
+          if (e) goto B_k;
+          call_indirect(c, (c[0]:int)[2]:int);
+          f_zpv(c);
+          label B_k:
+          c = ((841208[0]:int)[0]:int)[86]:int;
+          844896[0]:int = 0;
+          d[3]:float = f32_convert_i32_s(b);
+          d[2]:float = f32_convert_i32_s(a);
+          env_invoke_vii(18573, c, d + 8);
+          c = 844896[0]:int;
+          844896[0]:int = 0;
+          if (c == 1) goto B_i;
+          c = 841208[0]:int;
+          e = c[0]:int;
+          var f:int = c[308]:ushort;
+          var g:int = c[155]:int;
+          d[5]:int = 0;
+          d[4]:int = (a & 65535) | b << 16;
+          d[3]:int = c + 44;
+          d[2]:int = 6;
+          844896[0]:int = 0;
+          d[6]:int = f | g << 16;
+          env_invoke_vii(18572, e, d + 8);
+          c = 844896[0]:int;
+          844896[0]:int = 0;
+          if (c == 1) goto B_h;
+          if (d[44]:ubyte) { f_kjt(d[10]:int) }
+          c = d[9]:int;
+          if (eqz(c)) goto B_d;
+          c[1]:int = (e = c[1]:int) - 1;
+          if (e) goto B_d;
+          call_indirect(c, (c[0]:int)[2]:int);
+          f_zpv(c);
+          goto B_d;
+        }
+        c = env_cxa_find_matching_catch_3(678244);
+        e = g_b;
+        if (d[44]:ubyte) { f_kjt(d[10]:int) }
+        f_le(d + 32);
+        f_le(d + 8);
+        goto B_f;
+        label B_i:
+        env_cxa_find_matching_catch_3(678244);
+        goto B_g;
+        label B_h:
+        env_cxa_find_matching_catch_3(678244);
+        label B_g:
+      }
+  e = g_b;
+  f_ekc(d + 32);
+  label B_f:
+  if (env_llvm_eh_typeid_for(678244) != e) goto B_b;
+  c = env_cxa_begin_catch(c);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 54231, c);
+  c = 844896[0]:int;
+  844896[0]:int = 0;
+  if (c == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = d + 48;
+  return ;
+  label B_c:
+  c = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_a;
+  label B_b:
+  env_resumeException(c);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+}
+
+// wasm function 14383 (rbx_key)
+export function rbx_key(a:int, b:int, c:int) {
+  var d:{ a:int, b:int }
+  var e:int = g_a - 48;
+  g_a = e;
+  d = 841208[0]:int;
+  if (eqz(d)) goto B_d;
+  if (a <= 511) { (a + d)[80]:byte = b != 0 }
+  var f:int = d.a;
+  d = d.b;
+  if (d) { d.b = d.b + 1 }
+  e[3]:int = d;
+  e[2]:int = f;
+  e[4]:long = 0L;
+  e[37]:long@1 = 0L;
+  844896[0]:int = 0;
+  env_invoke_vii(2895, e + 32, f);
+  f = 844896[0]:int;
+  844896[0]:int = 0;
+  if (f != 1) {
+    if (eqz(d)) goto B_j;
+    d.b = (f = d.b) - 1;
+    if (f) goto B_j;
+    call_indirect(d, d.a[2]:int);
+    f_zpv(d);
+    label B_j:
+    d = 841208[0]:int;
+    f = d.a;
+    844896[0]:int = 0;
+    e[6]:int = 0;
+    e[5]:int = c;
+    e[4]:int = a;
+    e[3]:int = d + 44;
+    e[2]:int = select_if(10, 11, b);
+    env_invoke_vii(18572, f, e + 8);
+    d = 844896[0]:int;
+    844896[0]:int = 0;
+    if (d == 1) goto B_h;
+    if (e[44]:ubyte) { f_kjt(e[10]:int) }
+    d = e[9]:int;
+    if (eqz(d)) goto B_d;
+    d.b = (a = d.b) - 1;
+    if (a) goto B_d;
+    call_indirect(d, d.a[2]:int);
+    f_zpv(d);
+    goto B_d;
+  }
+  d = env_cxa_find_matching_catch_3(678244);
+  a = g_b;
+  if (e[44]:ubyte) { f_kjt(e[10]:int) }
+  f_le(e + 32);
+  f_le(e + 8);
+  goto B_g;
+  label B_h:
+  d = env_cxa_find_matching_catch_3(678244);
+  a = g_b;
+  f_ekc(e + 32);
+  label B_g:
+  if (env_llvm_eh_typeid_for(678244) != a) goto B_b;
+  d = env_cxa_begin_catch(d);
+  844896[0]:int = 0;
+  env_invoke_vii(18558, 5257, d);
+  d = 844896[0]:int;
+  844896[0]:int = 0;
+  if (d == 1) goto B_c;
+  env_cxa_end_catch();
+  label B_d:
+  g_a = e + 48;
+  return ;
+  label B_c:
+  d = env_cxa_find_matching_catch();
+  844896[0]:int = 0;
+  env_invoke_v(15);
+  e = 844896[0]:int;
+  844896[0]:int = 0;
+  if (e == 1) goto B_a;
+  label B_b:
+  env_resumeException(d);
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+}
+
+// wasm function 14384 (f_ggu)
+function f_ggu(a:int, b:int, c:int) {
+  if (b <= 511) { (a + b)[36]:byte = c }
+}
+
+// wasm function 14385 (f_hgu)
+function f_hgu(a:{ a:float, b:float }, b:float_ptr) {
+  a.a = b[6];
+  a.b = b[7];
+}
+
+// wasm function 14386 (f_igu)
+function f_igu(a:int, b:int):int {
+  var c:int;
+  return if (b <= 511) { (a + b)[36]:ubyte != 0 } else { c }
+}
+
+// wasm function 14387 (f_jgu)
+function f_jgu(a:{ a:int, b:int }, b:int, c:int) {
+  a = g_a - 16;
+  g_a = a;
+  b = c[0]:int;
+  a.b = select_if(c[1]:int, c + 4, c[15]:byte < 0);
+  a.a = (((b & 3) << 2) + 645760)[0]:int;
+  c = d_YehNoerrorinformationIllegal[23@4]:int;
+  f_bju(c, 111500, a);
+  f_wiu(c);
+  g_a = a + 16;
+}
+
+// wasm function 14388 (f_kgu)
+function f_kgu(a:int_ptr):int {
+  var c:int;
+  a[0] = 645624;
+  844896[0]:int = 0;
+  env_invoke_vii(18574, a + 4, a);
+  var b:{ a:int, b:int } = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b != 1) {
+    b = a[2];
+    if (eqz(b)) goto B_b;
+    b.b = (c = b.b) - 1;
+    if (c) goto B_b;
+    call_indirect(b, b.a[2]:int);
+    f_zpv(b);
+    label B_b:
+    return a;
+  }
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14389 (f_lgu)
+function f_lgu(a:int_ptr) {
+  var c:int;
+  a[0] = 645624;
+  844896[0]:int = 0;
+  env_invoke_vii(18574, a + 4, a);
+  var b:{ a:int, b:int } = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b != 1) {
+    b = a[2];
+    if (eqz(b)) goto B_b;
+    b.b = (c = b.b) - 1;
+    if (c) goto B_b;
+    call_indirect(b, b.a[2]:int);
+    f_zpv(b);
+    label B_b:
+    free(a);
+    return ;
+  }
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+}
+
+// wasm function 14390 (f_mgu)
+function f_mgu(a:{ a:float, b:float, c:float, d:float }, b:int_ptr) {
+  var c:float;
+  var d:float;
+  var e:int = b[10];
+  a.d = select_if(c = f32_convert_i32_s(b[11]), 0.0f, c > 0.0f);
+  a.c = select_if(d = f32_convert_i32_s(e), 0.0f, d > 0.0f);
+  a.b = select_if(c, 0.0f, c < 0.0f);
+  a.a = select_if(d, 0.0f, d < 0.0f);
+}
+
+// wasm function 14391 (f_ngu)
+function f_ngu(a:int, b:int) {
+  a[11]:byte = 6;
+  a[6]:byte = 0;
+  a[0]:int@1 = d_06012345678906A06BC06D06EFGH[53599]:int@1;
+  a[4]:short@1 = d_06012345678906A06BC06D06EFGH[53603]:ushort@1;
+}
+
+// wasm function 14392 (f_ogu)
+function f_ogu(a:int, b:int) {
+  a[11]:byte = 7;
+  a[7]:byte = 0;
+  a[0]:int@1 = d_06012345678906A06BC06D06EFGH[55377]:int@1;
+  a[3]:int@1 = d_06012345678906A06BC06D06EFGH[55380]:int@1;
+}
+
+// wasm function 14393 (f_pgu)
+function f_pgu(a:int, b:double, c:double) {
+}
+
+// wasm function 14394 (f_qgu)
+function f_qgu(a:int, b:long_ptr@4, c:byte_ptr) {
+  b[0] = 0L;
+  c[0] = 0;
+}
+
+// wasm function 14395 (f_rgu)
+function f_rgu(a:int, b:int_ptr, c:int_ptr, d:byte_ptr) {
+  c[0] = 0;
+  b[0] = 0;
+  d[0] = 0;
+}
+
+// wasm function 14396 (f_sgu)
+function f_sgu(a:int, b:long_ptr, c:long_ptr, d:byte_ptr) {
+  c[0] = 0L;
+  b[0] = 0L;
+  d[0] = 0;
+}
+
+// wasm function 14397 (f_tgu)
+function f_tgu(a:int):int {
+  a[0]:int = 645784;
+  var b:int = a[7]:int;
+  844896[0]:int = 0;
+  env_invoke_vi(17947, b);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b != 1) {
+    f_lmk(a + 32);
+    a[0]:int = 444648;
+    if (a == 787132[0]:int) { 787132[0]:int = 0 }
+    b = a[1]:int;
+    844896[0]:int = 0;
+    f_dqk(b);
+    b = 844896[0]:int;
+    844896[0]:int = 0;
+    if (b == 1) goto B_a;
+    a[1]:long@4 = 0L;
+    a[3]:int = 0;
+    return a;
+  }
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+  label B_a:
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  return unreachable;
+}
+
+// wasm function 14398 (f_ugu)
+function f_ugu(a:int_ptr) {
+  a[0] = 645784;
+  var b:int = a[7];
+  844896[0]:int = 0;
+  env_invoke_vi(17947, b);
+  b = 844896[0]:int;
+  844896[0]:int = 0;
+  if (b != 1) {
+    f_lmk(a + 32);
+    a[0] = 444648;
+    if (a == 787132[0]:int) { 787132[0]:int = 0 }
+    b = a[1];
+    844896[0]:int = 0;
+    f_dqk(b);
+    b = 844896[0]:int;
+    844896[0]:int = 0;
+    if (b != 1) goto B_a;
+    env_cxa_find_matching_catch_3(0);
+    f_auv();
+    unreachable;
+  }
+  env_cxa_find_matching_catch_3(0);
+  f_auv();
+  unreachable;
+  label B_a:
+  free(a);
+}
+
+// wasm function 14399 (f_vgu)
+function f_vgu(a:int):int {
+  a[0]:int = 645996;
+  if (a[23]:byte < 0) { free(a[3]:int) }
+  return f_kyi(a);
+}
+
+// wasm function 14400 (f_wgu)
+function f_wgu(a:int) {
+  a[0]:int = 645996;
+  if (a[23]:byte < 0) { free(a[3]:int) }
+  free(f_kyi(a));
+}
+
+// wasm function 14401 (f_xgu)
+function f_xgu(a:int, b:int_ptr) {
+  b = g_a - 16;
+  g_a = b;
+  b[0] = select_if(a[3]:int, a + 12, a[23]:byte < 0);
+  env_emscripten_asm(756024, 646060, b);
+  g_a = b + 16;
+}
