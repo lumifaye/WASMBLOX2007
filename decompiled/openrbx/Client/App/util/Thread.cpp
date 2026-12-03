@@ -36,7 +36,13 @@ static void SetThreadName(DWORD dwThreadID, LPCSTR szThreadName)
 }
 #endif
 
-#ifdef _WIN32
+#ifdef __EMSCRIPTEN__
+static const int backgroundPriority = 0;
+class ThreadPrioritySetter {
+public:
+	explicit ThreadPrioritySetter(int) {}
+};
+#elif defined(_WIN32)
 static const int backgroundPriority = THREAD_PRIORITY_BELOW_NORMAL;
 
 class ThreadPrioritySetter
@@ -118,9 +124,13 @@ std::function<void()> background_function(const std::function<void()>& threadfun
 }
 
 worker_thread::worker_thread(const std::function<work_result()>& work_function, const char* name)
-	: _data(std::make_shared<data>()),
-	  thread(background_function([data = _data, work_function] { threadProc(data, work_function); }, name))
+	: _data(std::make_shared<data>())
+#ifndef __EMSCRIPTEN__
+	  , thread(background_function([data = _data, work_function] { threadProc(data, work_function); }, name))
+#endif
 {
+	(void) work_function;
+	(void) name;
 }
 
 worker_thread::~worker_thread()
