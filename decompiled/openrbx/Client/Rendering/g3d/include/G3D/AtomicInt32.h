@@ -78,12 +78,7 @@ public:
 
 #       elif defined(G3D_LINUX)
 
-            int32 old;
-            asm volatile ("lock; xaddl %0,%1"
-                  : "=r"(old), "=m"(_value) /* outputs */
-                  : "0"(x), "m"(_value)   /* inputs */
-                  : "memory", "cc");
-            return old;
+            return __sync_fetch_and_add(&_value, x);
             
 #       elif defined(G3D_OSX)
 			int32 prev, temp;
@@ -127,14 +122,7 @@ public:
             // Note: returns the newly decremented value
             return InterlockedDecrement(VCAST &_value) != 0;
 #       elif defined(G3D_LINUX)
-            unsigned char nz;
-
-            asm volatile ("lock; decl %1;\n\t"
-                          "setnz %%al"
-                          : "=a" (nz)
-                          : "m" (_value)
-                          : "memory", "cc");
-            return nz;
+            return __sync_sub_and_fetch(&_value, 1) != 0;
 #       elif defined(G3D_OSX)
 			// Note: add returns the old value. We will only be 0, if we were 1 prior to this.
             return add(-1) != 1;
@@ -163,12 +151,7 @@ public:
                 return InterlockedCompareExchange(VCAST &_value, exchange, comperand);
 #          endif
 #       elif defined(G3D_LINUX)
-            int32 ret;
-            asm volatile ("lock; cmpxchgl %1, %2"
-                          : "=a" (ret)
-                          : "r" (exchange), "m" (_value), "0"(comperand)
-                          : "memory", "cc");
-            return ret;
+            return __sync_val_compare_and_swap(&_value, comperand, exchange);
 #       elif defined(G3D_OSX)
 			int32 prev;
 
