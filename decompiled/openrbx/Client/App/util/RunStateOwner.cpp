@@ -72,6 +72,18 @@ void RunService::setRunState(RunState state)
 	Notifier<RunService, RunTransition>::raise(transition);
 }
 
+bool RunService::stepOne(std::shared_ptr<DataModel> dataModel, double now)
+{
+	DataModel::Lock lock(dataModel);
+	if (stopRequested) {
+		return false;
+	}
+	dataModel->step(framePeriod);
+	stepTime = now;
+	++stepCount;
+	return true;
+}
+
 void RunService::runProc(std::shared_ptr<DataModel> dataModel)
 {
 	double desiredTime = getRealTime();
@@ -203,11 +215,15 @@ RunService::RunService()
 
 void RunService::start()
 {
+#ifdef __EMSCRIPTEN__
+	stopRequested = false;
+#else
 	std::shared_ptr<DataModel> dataModel = shared_from(dynamic_cast<DataModel*>(getParent()));
 
 	runThread = std::thread(
 		background_function([self = shared_from(this), dataModel] { self->runProc(dataModel); }, "rbx_runProc")
 	);
+#endif
 }
 
 void RunService::raiseHeartbeat(float time, float step)
