@@ -22,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: setup pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: prepare static site
         run: |
           mkdir -p _site
@@ -33,9 +33,9 @@ jobs:
           cp -r content _site/content
           if [ -d maps ]; then cp -r maps _site/maps; fi
       - name: upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: "_site"
       - name: deploy to github pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
