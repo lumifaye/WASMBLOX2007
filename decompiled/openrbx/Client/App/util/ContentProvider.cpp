@@ -23,6 +23,8 @@
 #ifdef _WIN32
 #include <wincrypt.h>
 #include <windows.h>
+#elif defined(__EMSCRIPTEN__)
+#include <G3D/Crypto.h>
 #else
 #include <openssl/evp.h>
 #endif
@@ -34,6 +36,8 @@ class MD5HasherImpl : public MD5Hasher
 #ifdef _WIN32
 	HCRYPTPROV hProv;
 	HCRYPTHASH hHash;
+#elif defined(__EMSCRIPTEN__)
+	std::string buffer;
 #else
 	EVP_MD_CTX* context;
 #endif
@@ -178,6 +182,34 @@ const char* MD5HasherImpl::c_str()
 		delete[] hash;
 	}
 
+	return result.c_str();
+}
+
+#elif defined(__EMSCRIPTEN__)
+
+MD5HasherImpl::MD5HasherImpl() = default;
+MD5HasherImpl::~MD5HasherImpl() = default;
+
+void MD5HasherImpl::addData(const std::string& data)
+{
+	buffer.append(data);
+}
+
+void MD5HasherImpl::addData(const char* data, unsigned int nBytes)
+{
+	buffer.append(data, nBytes);
+}
+
+const char* MD5HasherImpl::c_str()
+{
+	if (result.empty()) {
+		G3D::MD5Hash hash = G3D::Crypto().md5(buffer.data(), buffer.size());
+		for (int i = 0; i < 16; ++i) {
+			char hex[3];
+			std::snprintf(hex, sizeof(hex), "%02x", hash[i]);
+			result += hex;
+		}
+	}
 	return result.c_str();
 }
 
