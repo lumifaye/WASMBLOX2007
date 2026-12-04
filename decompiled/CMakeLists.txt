@@ -5,7 +5,8 @@ set(OPENRBX_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/openrbx")
 set(G3D "${OPENRBX_ROOT}/Client/Rendering/g3d")
 set(MESA "${OPENRBX_ROOT}/Client/Rendering/Mesa-6.5")
 
-add_compile_options(-fexceptions)
+set(OPENRBX_PERF_FLAGS -O3 -msimd128 -fno-math-errno -fno-trapping-math)
+add_compile_options(${OPENRBX_PERF_FLAGS})
 
 set(OPENRBX_MESA_CORE_SOURCES
   "${OPENRBX_ROOT}/Client/Rendering/Mesa-6.5/src/mesa/array_cache/ac_context.c"
@@ -283,7 +284,7 @@ add_library(mesa_osmesa STATIC ${OPENRBX_MESA_CORE_SOURCES} ${OPENRBX_MESA_OSMES
 set_target_properties(mesa_osmesa PROPERTIES C_STANDARD 99)
 target_include_directories(mesa_osmesa PRIVATE ${OPENRBX_MESA_INCLUDE_DIRS})
 target_compile_definitions(mesa_osmesa PRIVATE NDEBUG)
-target_compile_options(mesa_osmesa PRIVATE -w)
+target_compile_options(mesa_osmesa PRIVATE -fno-exceptions -w)
 
 add_library(glu STATIC ${OPENRBX_MESA_GLU_SOURCES})
 set_target_properties(glu PROPERTIES C_STANDARD 99 CXX_STANDARD 14)
@@ -295,7 +296,7 @@ target_include_directories(glu PRIVATE
   "${MESA}/src/glu/sgi/libnurbs/nurbtess"
 )
 target_compile_definitions(glu PRIVATE NDEBUG LIBRARYBUILD)
-target_compile_options(glu PRIVATE -w)
+target_compile_options(glu PRIVATE -fwasm-exceptions -w)
 
 file(GLOB OPENRBX_GRAPHICS3D_SOURCES "${G3D}/g3dcpp/*.cpp" "${G3D}/IJG/*.c" "${G3D}/png/*.c" "${G3D}/zlib/*.c")
 file(GLOB OPENRBX_GLG3D_SOURCES "${G3D}/glg3dcpp/*.cpp")
@@ -310,7 +311,7 @@ foreach(g3d_target graphics3d glg3d_osmesa)
     "${G3D}/include" "${G3D}/png" "${G3D}/zlib" "${G3D}/IJG" "${MESA}/include"
   )
   target_compile_definitions(${g3d_target} PRIVATE NDEBUG _LIB G3D_DEBUG_NOGUI PNG_NO_ASM)
-  target_compile_options(${g3d_target} PRIVATE -fexceptions -w -Wno-c++11-narrowing)
+  target_compile_options(${g3d_target} PRIVATE -fwasm-exceptions -w -Wno-c++11-narrowing)
 endforeach()
 
 set(OPENRBX_LUA_SOURCES
@@ -636,12 +637,13 @@ add_library(openrbx_engine OBJECT
 set_target_properties(openrbx_engine PROPERTIES CXX_STANDARD 23 CXX_SCAN_FOR_MODULES OFF)
 target_include_directories(openrbx_engine PRIVATE ${OPENRBX_ENGINE_INCLUDE_DIRS})
 target_compile_definitions(openrbx_engine PRIVATE NDEBUG _LIB _RELEASE G3D_DEBUG_NOGUI G3D_OSMESA _CRT_SECURE_NO_WARNINGS)
-target_compile_options(openrbx_engine PRIVATE -Wno-parentheses -Wno-deprecated-declarations)
+target_compile_options(openrbx_engine PRIVATE -fwasm-exceptions -Wno-parentheses -Wno-deprecated-declarations)
 
 add_executable(openrbx "${CMAKE_CURRENT_SOURCE_DIR}/openrbx_wasm_bridge.cpp")
 set_target_properties(openrbx PROPERTIES CXX_STANDARD 23 CXX_SCAN_FOR_MODULES OFF SUFFIX ".js")
 target_include_directories(openrbx PRIVATE ${OPENRBX_ENGINE_INCLUDE_DIRS})
 target_compile_definitions(openrbx PRIVATE NDEBUG _LIB _RELEASE G3D_DEBUG_NOGUI G3D_OSMESA)
+target_compile_options(openrbx PRIVATE -fwasm-exceptions)
 target_link_libraries(openrbx PRIVATE
   openrbx_engine
   glg3d_osmesa
@@ -650,14 +652,15 @@ target_link_libraries(openrbx PRIVATE
   mesa_osmesa
 )
 target_link_options(openrbx PRIVATE
-  "-fexceptions"
+  "-O3"
+  "-msimd128"
+  "-fwasm-exceptions"
   "-sMODULARIZE=1"
   "-sEXPORT_NAME=createOpenRBX"
   "-sALLOW_MEMORY_GROWTH=1"
   "-sINITIAL_MEMORY=67108864"
   "-sSTACK_SIZE=5242880"
   "-sFORCE_FILESYSTEM=1"
-  "-sDISABLE_EXCEPTION_CATCHING=0"
   "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','FS','UTF8ToString','HEAPU8','HEAPF64']"
-  "-sEXPORTED_FUNCTIONS=['_malloc','_free','_rbx_init','_rbx_frame','_rbx_show_gui','_rbx_perf','_rbx_verb_state','_rbx_do_verb','_rbx_width','_rbx_height','_rbx_run_lua','_rbx_load_place','_rbx_set_running','_rbx_is_running','_rbx_play_solo','_rbx_mouse','_rbx_mouse_delta','_rbx_key']"
+  "-sEXPORTED_FUNCTIONS=['_malloc','_free','_rbx_init','_rbx_resize','_rbx_set_quality','_rbx_frame','_rbx_show_gui','_rbx_perf','_rbx_verb_state','_rbx_do_verb','_rbx_width','_rbx_height','_rbx_run_lua','_rbx_load_place','_rbx_set_running','_rbx_is_running','_rbx_play_solo','_rbx_mouse','_rbx_mouse_delta','_rbx_key']"
 )
