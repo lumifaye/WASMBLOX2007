@@ -2,7 +2,7 @@
 // Runs the authoritative 30 Hz physics, Lua, and RakNet 3.0 replication server at virtual IP 10.0.0.1:53640.
 "use strict";
 
-importScripts("openrbx.js", "scenes.js");
+importScripts("openrbx.js", "scenes.js", "avatar.js");
 
 var M = null;
 var api = {};
@@ -13,6 +13,7 @@ var lastStatSent = 0;
 var serverIp = "10.0.0.1";
 var serverPort = 53640;
 var maxPlayers = 12;
+var avatarsByUserId = {};
 
 function post(msg, transfer) {
   if (transfer && transfer.length) self.postMessage(msg, transfer);
@@ -73,18 +74,26 @@ function ensureSpawnAndServerLua(port, cap) {
     "  sp.Parent = ws",
     "end",
     "",
+    "_G._PlayerAvatarFns = _G._PlayerAvatarFns or {}",
     "local torsoPalette = { 23, 21, 28, 24, 104, 106, 107, 101 }",
     "local function hookPlayer(plr)",
     "  if not plr or plr.className ~= 'Player' then return end",
     "  local function setupChar(ch)",
     "    if not ch then return end",
-    "    if plr.Neutral then",
-    "      local torso = ch:FindFirstChild('Torso')",
-    "      if torso and torso.BrickColor == BrickColor.new(23) then",
-    "        local idx = (math.abs(plr.userId) % #torsoPalette) + 1",
-    "        torso.BrickColor = BrickColor.new(torsoPalette[idx])",
+    "    coroutine.resume(coroutine.create(function()",
+    "      wait(0.03)",
+    "      if plr.Character ~= ch then return end",
+    "      local fn = _G._PlayerAvatarFns and _G._PlayerAvatarFns[plr.userId]",
+    "      if fn then",
+    "        fn(ch)",
+    "      elseif plr.Neutral then",
+    "        local torso = ch:FindFirstChild('Torso')",
+    "        if torso and torso.BrickColor == BrickColor.new(23) then",
+    "          local idx = (math.abs(plr.userId) % #torsoPalette) + 1",
+    "          torso.BrickColor = BrickColor.new(torsoPalette[idx])",
+    "        end",
     "      end",
-    "    end",
+    "    end))",
     "    local hum = ch:FindFirstChild('Humanoid')",
     "    if hum then",
     "      hum.Died:connect(function()",
@@ -127,6 +136,35 @@ function ensureSpawnAndServerLua(port, cap) {
   ].join("\n");
 }
 
+function installAvatarInLua(uid, rawAvatar, applyImmediately) {
+  var AV = self.OPENRBX_AVATAR;
+  if (!AV || !M || !uid) return;
+  var clean = AV.sanitizeAvatar(rawAvatar);
+  avatarsByUserId[uid] = clean;
+  if (clean.tshirt === "custom" && clean.customTshirtId && clean.customTshirtB64) {
+    try {
+      putFile(M.FS, "/content", ["textures", "avatar", clean.customTshirtId], AV.b64ToBytes(clean.customTshirtB64));
+    } catch (e) {}
+  }
+  var body = AV.buildApplyAvatarLua("targetChar", clean);
+  var lua = [
+    "_G._PlayerAvatarFns = _G._PlayerAvatarFns or {}",
+    "_G._PlayerAvatarFns[" + (uid | 0) + "] = function(targetChar)",
+    body,
+    "end"
+  ];
+  if (applyImmediately) {
+    lua.push(
+      "for _, p in ipairs(game:GetService('Players'):GetChildren()) do",
+      "  if p.className == 'Player' and p.userId == " + (uid | 0) + " and p.Character then",
+      "    _G._PlayerAvatarFns[" + (uid | 0) + "](p.Character)",
+      "  end",
+      "end"
+    );
+  }
+  api.lua(lua.join("\n"), "set-avatar-" + (uid | 0));
+}
+
 function loadWorldIntoServer(cfg, isReload) {
   if (isReload) {
     api.reset();
@@ -150,6 +188,10 @@ function loadWorldIntoServer(cfg, isReload) {
   var brc = api.lua(ensureSpawnAndServerLua(serverPort, maxPlayers), "server-mp-boot");
   if (brc !== 0) {
     throw new Error("Failed to start NetworkServer in worker");
+  }
+  var uids = Object.keys(avatarsByUserId);
+  for (var i = 0; i < uids.length; i++) {
+    installAvatarInLua(Number(uids[i]) | 0, avatarsByUserId[uids[i]], false);
   }
   lastPlayerCount = -1;
 }
@@ -234,6 +276,9 @@ self.onmessage = function (ev) {
       var rc = api.initHeadless("/content/");
       if (rc !== 0) throw new Error("Headless engine init failed (" + rc + ")");
 
+      if (msg.hostAvatar) {
+        avatarsByUserId[1] = msg.hostAvatar;
+      }
       loadWorldIntoServer(msg, false);
       startStepLoop();
       post({ type: "ready", ip: serverIp, port: serverPort });
@@ -244,6 +289,18 @@ self.onmessage = function (ev) {
   }
 
   if (!M) return;
+
+  if (msg.type === "putAsset") {
+    if (msg.path && msg.bytes) {
+      putFile(M.FS, "/content", String(msg.path).split("/"), msg.bytes);
+    }
+    return;
+  }
+
+  if (msg.type === "setAvatar") {
+    installAvatarInLua(Number(msg.userId) | 0, msg.avatar, !!msg.applyNow);
+    return;
+  }
 
   if (msg.type === "dropPeer") {
     api.dropPeer(String(msg.ip || ""));

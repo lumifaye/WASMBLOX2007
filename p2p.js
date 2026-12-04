@@ -364,6 +364,23 @@
     var hostPeersByBin = new Map();  // binAddr -> peerEntry
     var joinerConn = null;           // { pc, raknetDc, ctrlDc, retryTimer, pingTimer, pendingIce }
     var pendingJoinAuto = null;
+    var customAssets = new Map();    // relPath -> base64 PNG
+    var localAvatar = hooks.getAvatar ? hooks.getAvatar() : null;
+
+    function registerHostCustomAsset(av, excludePeerId) {
+      if (!av || av.tshirt !== "custom" || !av.customTshirtId || !av.customTshirtB64) return false;
+      if (av.customTshirtB64.length > 65536) return false;
+      var relPath = "textures/avatar/" + String(av.customTshirtId).replace(/[^a-zA-Z0-9_.\-]/g, "");
+      customAssets.set(relPath, av.customTshirtB64);
+      if (hooks.onCustomAsset) hooks.onCustomAsset(relPath, av.customTshirtB64);
+      var msgStr = JSON.stringify({ t: "customAsset", path: relPath, b64: av.customTshirtB64 });
+      hostPeers.forEach(function (p) {
+        if (p.id !== excludePeerId && p.ctrlDc && p.ctrlDc.readyState === "open") {
+          try { p.ctrlDc.send(msgStr); } catch (e) {}
+        }
+      });
+      return true;
+    }
 
     function emitState() {
       state.peers = [];
@@ -538,6 +555,12 @@
       };
 
       ctrlDc.onopen = function () {
+        // Send any already-known custom T-Shirt PNGs to this newly joined peer
+        customAssets.forEach(function (b64, relPath) {
+          if (ctrlDc.readyState === "open") {
+            try { ctrlDc.send(JSON.stringify({ t: "customAsset", path: relPath, b64: b64 })); } catch (e) {}
+          }
+        });
         entry.pingTimer = setInterval(function () {
           if (ctrlDc.readyState === "open") {
             try { ctrlDc.send(JSON.stringify({ t: "ping", ts: performance.now() })); } catch (e) {}
@@ -552,6 +575,20 @@
           } else if (m.t === "pong" && typeof m.ts === "number") {
             entry.rttMs = Math.max(1, Math.round(performance.now() - m.ts));
             emitState();
+          } else if (m.t === "avatar" && m.avatar) {
+            var hadCustom = registerHostCustomAsset(m.avatar, peerId);
+            if (worker) {
+              setTimeout(function () {
+                if (worker) {
+                  worker.postMessage({
+                    type: "setAvatar",
+                    userId: entry.userId,
+                    avatar: m.avatar,
+                    applyNow: true
+                  });
+                }
+              }, hadCustom ? 60 : 0);
+            }
           } else if (m.t === "bye") {
             removeHostPeer(peerId, "left room");
           }
@@ -753,6 +790,10 @@
             else hooks.onLog(msg, "error");
           };
 
+          localAvatar = hooks.getAvatar ? hooks.getAvatar() : localAvatar;
+          customAssets.clear();
+          registerHostCustomAsset(localAvatar, "");
+
           w.postMessage({
             type: "init",
             ip: SERVER_IP,
@@ -762,7 +803,8 @@
             contentFiles: contentFiles,
             sceneKey: world.sceneKey,
             placeName: world.placeName,
-            placeBytes: world.placeBytes
+            placeBytes: world.placeBytes,
+            hostAvatar: localAvatar
           });
         });
       }).then(function () {
@@ -968,6 +1010,10 @@
         };
 
         ctrlDc.onopen = function () {
+          localAvatar = hooks.getAvatar ? hooks.getAvatar() : localAvatar;
+          if (localAvatar && ctrlDc.readyState === "open") {
+            try { ctrlDc.send(JSON.stringify({ t: "avatar", avatar: localAvatar })); } catch (e) {}
+          }
           conn.pingTimer = setInterval(function () {
             if (ctrlDc.readyState === "open") {
               try { ctrlDc.send(JSON.stringify({ t: "ping", ts: performance.now() })); } catch (e) {}
@@ -982,6 +1028,8 @@
             } else if (m.t === "pong" && typeof m.ts === "number") {
               conn.rttMs = Math.max(1, Math.round(performance.now() - m.ts));
               emitState();
+            } else if (m.t === "customAsset" && m.path && m.b64) {
+              if (hooks.onCustomAsset) hooks.onCustomAsset(m.path, m.b64);
             } else if (m.t === "host-closed") {
               failJoin("Host closed the room.");
             } else if (m.t === "rejoin") {
@@ -1079,6 +1127,10 @@
         }
       };
       ctrlDc.onopen = function () {
+        localAvatar = hooks.getAvatar ? hooks.getAvatar() : localAvatar;
+        if (localAvatar && ctrlDc.readyState === "open") {
+          try { ctrlDc.send(JSON.stringify({ t: "avatar", avatar: localAvatar })); } catch (e) {}
+        }
         conn.pingTimer = setInterval(function () {
           if (ctrlDc.readyState === "open") {
             try { ctrlDc.send(JSON.stringify({ t: "ping", ts: performance.now() })); } catch (e) {}
@@ -1093,6 +1145,8 @@
           } else if (m.t === "pong" && typeof m.ts === "number") {
             conn.rttMs = Math.max(1, Math.round(performance.now() - m.ts));
             emitState();
+          } else if (m.t === "customAsset" && m.path && m.b64) {
+            if (hooks.onCustomAsset) hooks.onCustomAsset(m.path, m.b64);
           } else if (m.t === "host-closed") {
             if (joinerConn === conn) {
               shutdownInternal(true);
@@ -1181,6 +1235,25 @@
         state.playerName = sanitizePlayerName(name);
         emitState();
         return state.playerName;
+      },
+      setAvatar: function (av) {
+        localAvatar = av;
+        if (state.mode === "host" && worker) {
+          var hadCustom = registerHostCustomAsset(av, "");
+          setTimeout(function () {
+            if (worker) {
+              worker.postMessage({ type: "setAvatar", userId: 1, avatar: av, applyNow: true });
+            }
+          }, hadCustom ? 60 : 0);
+          return true;
+        }
+        if (state.mode === "client" && joinerConn && joinerConn.ctrlDc && joinerConn.ctrlDc.readyState === "open") {
+          try {
+            joinerConn.ctrlDc.send(JSON.stringify({ t: "avatar", avatar: av }));
+            return true;
+          } catch (e) {}
+        }
+        return false;
       },
       hostRoom: hostRoom,
       joinRoom: joinRoom,

@@ -27,6 +27,10 @@ click **Multiplayer** on the top HUD to host or join live 2007 multiplayer direc
 - **6-character room codes, `?join=` links & serverless manual tokens (`p2p.js`)**: peers discover each other automatically via `BroadcastChannel` (instant same-device tabs) plus a triple-redundant MQTT-over-WSS signaling mesh (`emqx`, `hivemq`, `mosquitto`), shareable `?join=CODE` invite URLs, or a copy/paste Manual SDP Invite Token fallback that requires zero external relays.
 - **classic 2007 `/` chat & leaderboard**: press `/` (or tap **Chat**) to broadcast `ID_CHAT_ALL` messages rendered in the native 2007 top-left `ChatOutput` HUD (`comics.fnt`) alongside the top-right `ScoreHud` player list.
 
+## 2007 avatar editor
+
+Open **Customize Avatar** on the start screen, **Edit Avatar** in the multiplayer panel, or **Avatar** on the in-game HUD. The editor includes a live 3D turntable and clickable paper doll for all six body colors, 64 classic BrickColors, five 2007 head meshes, plastic/glossy/metal finishes, procedural face decals and T-shirts, 12 modeled hats plus color accents, custom PNG/JPG/GIF/WebP T-shirt uploads, and nine classic outfit presets. **Save & Wear** stores the avatar in this browser and applies it to Play Solo characters (including respawns) or synchronizes it through the authoritative P2P server so other players see the same colors, face, T-shirt, head shape, and hat. Uploaded shirts are resized to a small PNG and stay local except when deliberately shared with players in the same P2P room.
+
 ## github actions build & pages
 
 every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml` to compile `openrbx.js` and `openrbx.wasm` fresh from `decompiled/` with emscripten `7.0.1`, run a headless node.js 3d render smoke check against the compiled wasm module, upload the `openrbx-wasm-build` workflow artifact, and deploy the compiled web bundle to github pages (`https://lumifaye.github.io/WASMBLOX2007/`).

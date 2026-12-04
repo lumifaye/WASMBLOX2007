@@ -156,12 +156,12 @@ jobs:
       - name: prepare static site from compiled build
         run: |
           mkdir -p _site
-          cp index.html scenes.js p2p.js p2p-worker.js .nojekyll _site/
+          cp index.html scenes.js p2p.js p2p-worker.js avatar.js .nojekyll _site/
           cp /tmp/openrbx-wasm-build/openrbx.js /tmp/openrbx-wasm-build/openrbx.wasm _site/
           if [ -f github-sources.js ]; then cp github-sources.js _site/; fi
           cp -r content _site/content
           if [ -d maps ]; then cp -r maps _site/maps; fi
-          ls -lh _site/openrbx.js _site/openrbx.wasm _site/p2p.js _site/p2p-worker.js
+          ls -lh _site/openrbx.js _site/openrbx.wasm _site/p2p.js _site/p2p-worker.js _site/avatar.js
 
       - name: upload pages artifact
         uses: actions/upload-pages-artifact@v5
