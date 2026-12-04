@@ -3,6 +3,7 @@
 // license: gnu general public license v3.0 (gplv3), matching upstream OpenRBX
 
 #include "appdraw/AdornG3D.h"
+#include "humanoid/Humanoid.h"
 #include "network/API.h"
 #include "network/Player.h"
 #include "network/Players.h"
@@ -61,6 +62,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+extern "C" void rbx_wasm_audio_set_master_volume(float vol);
+namespace RBX {
+extern bool g_rbx_mobile_mode;
+}
 
 namespace {
 
@@ -334,8 +340,9 @@ int rbx_init(int width, int height, const char* contentPath)
 		static RBX::FactoryRegistrator s_factoryRegistrator;
 		(void) s_factoryRegistrator;
 
-		// disable openal audio and high-poly bevel meshes on single-threaded OSMesa.
-		RBX::Soundscape::SoundService::soundDisabled = true;
+		// enable WebAudio-backed FMOD sound and disable high-poly shadow bevel meshes on single-threaded OSMesa.
+		RBX::Soundscape::SoundService::soundDisabled = false;
+		RBX::GameSettings::singleton().soundEnabled = true;
 		RBX::ViewBase::getShadowsEnabled() = false;
 		RBX::Network::API::init("0, 3, 676, 0");
 
@@ -369,6 +376,7 @@ int rbx_init(int width, int height, const char* contentPath)
 
 		{
 			RBX::DataModel::Lock lock(g_state->dataModel);
+			g_state->dataModel->create<RBX::Soundscape::SoundService>();
 			RBX::Workspace* workspace = g_state->dataModel->getWorkspace();
 
 			// optional /verbs.txt override in memfs; defaults to all 10 camera commands.
@@ -498,6 +506,38 @@ void rbx_set_quality(int level)
 		level = 2;
 	}
 	g_state->qualityLevel = level;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_set_mobile_mode(int enabled)
+{
+	RBX::g_rbx_mobile_mode = (enabled != 0);
+	if (RBX::g_rbx_mobile_mode && g_state && g_state->dataModel) {
+		try {
+			RBX::DataModel::Lock lock(g_state->dataModel);
+			RBX::Workspace* ws = g_state->dataModel->getWorkspace();
+			if (ws) {
+				if (RBX::ModelInstance* character = RBX::Network::Players::findLocalCharacter(ws)) {
+					if (RBX::Humanoid* humanoid = RBX::Humanoid::modelIsCharacter(character)) {
+						humanoid->setWalkToPart(nullptr);
+						if (RBX::PartInstance* torso = humanoid->getTorso()) {
+							humanoid->setWalkToPoint(torso->getCoordinateFrame().translation);
+						}
+					}
+				}
+			}
+		}
+		catch (...) {
+		}
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_set_volume(float volume)
+{
+	if (volume < 0.0f) volume = 0.0f;
+	else if (volume > 1.0f) volume = 1.0f;
+	rbx_wasm_audio_set_master_volume(volume);
 }
 
 EMSCRIPTEN_KEEPALIVE
