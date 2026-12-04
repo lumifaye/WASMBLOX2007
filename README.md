@@ -9,8 +9,14 @@ The OpenRBX engine, a 2007 Roblox reconstruction, compiled to WebAssembly and dr
 The page cannot be opened straight from disk (browsers refuse to load the WebAssembly module from
 file://). Any static web server works; `serve.py` is the smallest one.
 
-Click **Start**, pick a render size, and (optionally) add your own content first. Smaller render sizes
+Click **Start**, pick a render size and graphics detail level, and (optionally) add your own content first. Smaller render sizes
 are much faster: the engine draws everything in software on the CPU.
+
+## performance
+
+- **wasm simd + native wasm exceptions (`-O3 -flto -msimd128 -fwasm-exceptions -fno-rtti`)**: eliminates JavaScript `invoke_*` exception-trampoline calls across the C++ render/physics loop and shrinks the compiled bundle (`openrbx.js` `85 KB`, `openrbx.wasm` `5.0 MB`).
+- **osmesa + mesa `swrast` fast paths**: 16-bit depth buffer (`OSMesaCreateContextExt`), `GL_LINEAR_MIPMAP_NEAREST` brick/sky sampling (halving software texel lookups per pixel), `GL_LEQUAL` flat/smooth RGBA triangle fast-paths, `alphaWrite=true` (`glColorMask(1,1,1,1)`), 16-pixel early-Z chunk skipping + direct `PutRow` span writes in `s_triangle.c`, deferred `DepthRange` skybox rendering (eliminating sky overdraw behind opaque terrain/parts), and SIMD vertical framebuffer flipping (~2.1x–2.5x faster at identical resolution).
+- **live resolution, graphics detail & auto fps**: switch between `180p`–`720p` (`rbx_resize`), `Turbo` / `Balanced` / `High` detail (`rbx_set_quality`), and automatic dynamic resolution scaling (`Auto FPS`) live from the debug toolbar without restarting.
 
 ## github actions build & pages
 
