@@ -18,6 +18,15 @@ are much faster: the engine draws everything in software on the CPU.
 - **osmesa + mesa `swrast` fast paths**: 16-bit depth buffer (`OSMesaCreateContextExt`), `GL_LINEAR_MIPMAP_NEAREST` brick/sky sampling (halving software texel lookups per pixel), `GL_LEQUAL` flat/smooth RGBA triangle fast-paths, `alphaWrite=true` (`glColorMask(1,1,1,1)`), 16-pixel early-Z chunk skipping + direct `PutRow` span writes in `s_triangle.c`, deferred `DepthRange` skybox rendering (eliminating sky overdraw behind opaque terrain/parts), and SIMD vertical framebuffer flipping (~2.1x–2.5x faster at identical resolution).
 - **live resolution, graphics detail & auto fps**: switch between `180p`–`720p` (`rbx_resize`), `Turbo` / `Balanced` / `High` detail (`rbx_set_quality`), and automatic dynamic resolution scaling (`Auto FPS`) live from the debug toolbar without restarting.
 
+## peer-to-peer multiplayer
+
+click **Multiplayer** on the top HUD to host or join live 2007 multiplayer directly between browsers with zero dedicated backend server:
+
+- **authentic 2007 raknet 3.0 over webrtc**: `SocketLayer.cpp` and `RakPeer.cpp` implement a single-threaded virtual IPv4/UDP socket layer (`#ifdef __EMSCRIPTEN__`) bridged to unordered, zero-retransmit WebRTC `RTCDataChannel`s (`id: 0`, `{ ordered: false, maxRetransmits: 0 }`), preserving RakNet 3.0's native reliability, ordering, fragmentation, ACKs, and 30 Hz `ID_PHYSICS` datagram semantics without head-of-line blocking.
+- **dedicated 30 hz server web worker (`p2p-worker.js`)**: the host's browser spawns a headless OpenRBX `NetworkServer` (`rbx_init_headless`, `10.0.0.1:53640`) inside a Web Worker while the host's foreground viewport connects as `10.0.0.2` and remote WebRTC peers connect as `10.0.0.3+`, keeping physics simulation, character spawning, tools, and replication 100% server-authoritative even if a client tab is backgrounded.
+- **6-character room codes, `?join=` links & serverless manual tokens (`p2p.js`)**: peers discover each other automatically via `BroadcastChannel` (instant same-device tabs) plus a triple-redundant MQTT-over-WSS signaling mesh (`emqx`, `hivemq`, `mosquitto`), shareable `?join=CODE` invite URLs, or a copy/paste Manual SDP Invite Token fallback that requires zero external relays.
+- **classic 2007 `/` chat & leaderboard**: press `/` (or tap **Chat**) to broadcast `ID_CHAT_ALL` messages rendered in the native 2007 top-left `ChatOutput` HUD (`comics.fnt`) alongside the top-right `ScoreHud` player list.
+
 ## github actions build & pages
 
 every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml` to compile `openrbx.js` and `openrbx.wasm` fresh from `decompiled/` with emscripten `7.0.1`, run a headless node.js 3d render smoke check against the compiled wasm module, upload the `openrbx-wasm-build` workflow artifact, and deploy the compiled web bundle to github pages (`https://lumifaye.github.io/WASMBLOX2007/`).
