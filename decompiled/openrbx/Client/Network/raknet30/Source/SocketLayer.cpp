@@ -66,6 +66,110 @@ extern void ProcessPortUnreachable( const unsigned int binaryAddress, const unsi
 #include <stdio.h>
 #endif
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#include <deque>
+#include <vector>
+
+namespace {
+
+struct WasmUdpPacket
+{
+	unsigned int srcAddr = 0;
+	unsigned short srcPort = 0;
+	std::vector<char> payload;
+};
+
+struct WasmVirtualSocket
+{
+	bool active = false;
+	unsigned short boundPort = 0;
+	unsigned int connectedAddr = 0;
+	unsigned short connectedPort = 0;
+	std::deque<WasmUdpPacket> inbox;
+};
+
+constexpr int kMaxVirtualSockets = 64;
+WasmVirtualSocket g_virtualSockets[kMaxVirtualSockets];
+char g_virtualLocalIp[16] = "10.0.0.2";
+unsigned short g_nextEphemeralPort = 49152;
+
+EM_JS(void, wasm_net_js_send, (unsigned int dstAddr, int srcPort, int dstPort, const char* dataPtr, int len), {
+	if (Module && typeof Module._onNetSend === "function") {
+		Module._onNetSend(dstAddr >>> 0, srcPort | 0, dstPort | 0, HEAPU8.subarray(dataPtr, dataPtr + len));
+	}
+});
+
+} // namespace
+
+extern "C" {
+
+void rbx_wasm_net_set_local_ip(const char* ip)
+{
+	if (!ip || ip[0] == '\0') {
+		return;
+	}
+	strncpy(g_virtualLocalIp, ip, sizeof(g_virtualLocalIp) - 1);
+	g_virtualLocalIp[sizeof(g_virtualLocalIp) - 1] = '\0';
+}
+
+void rbx_wasm_net_close_socket(int s)
+{
+	if (s >= 1 && s < kMaxVirtualSockets) {
+		g_virtualSockets[s].active = false;
+		g_virtualSockets[s].boundPort = 0;
+		g_virtualSockets[s].connectedAddr = 0;
+		g_virtualSockets[s].connectedPort = 0;
+		g_virtualSockets[s].inbox.clear();
+	}
+}
+
+void rbx_wasm_net_enqueue(
+	unsigned int srcBinaryAddr,
+	unsigned short srcPort,
+	unsigned short dstPort,
+	const unsigned char* data,
+	int len
+)
+{
+	if (!data || len <= 0 || len > MAXIMUM_MTU_SIZE * 4) {
+		return;
+	}
+	int targetIdx = -1;
+	int fallbackIdx = -1;
+	for (int i = 1; i < kMaxVirtualSockets; ++i) {
+		if (!g_virtualSockets[i].active) {
+			continue;
+		}
+		if (fallbackIdx < 0) {
+			fallbackIdx = i;
+		}
+		if (dstPort != 0 && g_virtualSockets[i].boundPort == dstPort) {
+			targetIdx = i;
+			break;
+		}
+	}
+	if (targetIdx < 0) {
+		targetIdx = fallbackIdx;
+	}
+	if (targetIdx < 0) {
+		return;
+	}
+	WasmVirtualSocket& sock = g_virtualSockets[targetIdx];
+	if (sock.inbox.size() >= 4096) {
+		sock.inbox.pop_front();
+	}
+	WasmUdpPacket pkt;
+	pkt.srcAddr = srcBinaryAddr;
+	pkt.srcPort = srcPort;
+	pkt.payload.assign(reinterpret_cast<const char*>(data), reinterpret_cast<const char*>(data) + len);
+	sock.inbox.push_back(std::move(pkt));
+}
+
+} // extern "C"
+#endif
+
+
 SocketLayer::SocketLayer()
 {
 	if ( socketLayerStarted == false )
@@ -106,6 +210,13 @@ SocketLayer::~SocketLayer()
 
 SOCKET SocketLayer::Connect( SOCKET writeSocket, unsigned int binaryAddress, unsigned short port )
 {
+#ifdef __EMSCRIPTEN__
+	if (writeSocket >= 1 && writeSocket < kMaxVirtualSockets && g_virtualSockets[writeSocket].active) {
+		g_virtualSockets[writeSocket].connectedAddr = binaryAddress;
+		g_virtualSockets[writeSocket].connectedPort = port;
+	}
+	return writeSocket;
+#else
 	assert( writeSocket != INVALID_SOCKET );
 	sockaddr_in connectSocketAddress;
 
@@ -129,6 +240,7 @@ SOCKET SocketLayer::Connect( SOCKET writeSocket, unsigned int binaryAddress, uns
 	}
 
 	return writeSocket;
+#endif
 }
 
 #ifdef _MSC_VER
@@ -136,6 +248,30 @@ SOCKET SocketLayer::Connect( SOCKET writeSocket, unsigned int binaryAddress, uns
 #endif
 SOCKET SocketLayer::CreateBoundSocket( unsigned short port, bool blockingSocket, const char *forceHostAddress )
 {
+#ifdef __EMSCRIPTEN__
+	(void) blockingSocket;
+	(void) forceHostAddress;
+	int slot = -1;
+	for (int i = 1; i < kMaxVirtualSockets; ++i) {
+		if (!g_virtualSockets[i].active) {
+			slot = i;
+			break;
+		}
+	}
+	if (slot < 0) {
+		return INVALID_SOCKET;
+	}
+	WasmVirtualSocket& vs = g_virtualSockets[slot];
+	vs.active = true;
+	vs.boundPort = (port != 0) ? port : g_nextEphemeralPort++;
+	if (g_nextEphemeralPort < 49152) {
+		g_nextEphemeralPort = 49152;
+	}
+	vs.connectedAddr = 0;
+	vs.connectedPort = 0;
+	vs.inbox.clear();
+	return static_cast<SOCKET>(slot);
+#else
 	SOCKET listenSocket;
 	sockaddr_in listenerSocketAddress;
 	int ret;
@@ -273,11 +409,21 @@ SOCKET SocketLayer::CreateBoundSocket( unsigned short port, bool blockingSocket,
 	}
 
 	return listenSocket;
+#endif
 }
 
 #if !defined(_COMPATIBILITY_1) && !defined(_COMPATIBILITY_2)
 const char* SocketLayer::DomainNameToIP( const char *domainName )
 {
+#ifdef __EMSCRIPTEN__
+	if (!domainName || domainName[0] == '\0') {
+		return 0;
+	}
+	if (inet_addr(domainName) != INADDR_NONE) {
+		return domainName;
+	}
+	return "10.0.0.1";
+#else
 	struct hostent * phe = gethostbyname( domainName );
 
 	if ( phe == 0 || phe->h_addr_list[ 0 ] == 0 )
@@ -291,19 +437,58 @@ const char* SocketLayer::DomainNameToIP( const char *domainName )
 	memcpy( &addr, phe->h_addr_list[ 0 ], sizeof( struct in_addr ) );
 
 	return inet_ntoa( addr );
+#endif
 }
 #endif
 
 void SocketLayer::Write( const SOCKET writeSocket, const char* data, const int length )
 {
+#ifdef __EMSCRIPTEN__
+	if (writeSocket >= 1 && writeSocket < kMaxVirtualSockets && g_virtualSockets[writeSocket].active) {
+		SendTo(
+			writeSocket,
+			data,
+			length,
+			g_virtualSockets[writeSocket].connectedAddr,
+			g_virtualSockets[writeSocket].connectedPort
+		);
+	}
+#else
 #ifdef _DEBUG
 	assert( writeSocket != INVALID_SOCKET );
 #endif
 
 	send( writeSocket, data, length, 0 );
+#endif
 }
 int SocketLayer::RecvFrom( const SOCKET s, RakPeer *rakPeer, int *errorCode, unsigned connectionSocketIndex )
 {
+#ifdef __EMSCRIPTEN__
+	if (s < 1 || s >= kMaxVirtualSockets || !g_virtualSockets[s].active) {
+		if (errorCode) {
+			*errorCode = -1;
+		}
+		return SOCKET_ERROR;
+	}
+	WasmVirtualSocket& vs = g_virtualSockets[s];
+	if (vs.inbox.empty()) {
+		if (errorCode) {
+			*errorCode = 0;
+		}
+		return 0;
+	}
+	WasmUdpPacket pkt = std::move(vs.inbox.front());
+	vs.inbox.pop_front();
+	ProcessNetworkPacket(
+		pkt.srcAddr,
+		pkt.srcPort,
+		pkt.payload.data(),
+		static_cast<int>(pkt.payload.size()),
+		rakPeer,
+		connectionSocketIndex
+	);
+	return 1;
+#else
 	int len;
 	char data[ MAXIMUM_MTU_SIZE ];
 	sockaddr_in sa;
@@ -394,6 +579,7 @@ int SocketLayer::RecvFrom( const SOCKET s, RakPeer *rakPeer, int *errorCode, uns
 	}
 
 	return 0; // no data
+#endif
 }
 
 #ifdef _MSC_VER
@@ -401,6 +587,22 @@ int SocketLayer::RecvFrom( const SOCKET s, RakPeer *rakPeer, int *errorCode, uns
 #endif
 int SocketLayer::SendTo( SOCKET s, const char *data, int length, unsigned int binaryAddress, unsigned short port )
 {
+#ifdef __EMSCRIPTEN__
+	if (s < 1 || s >= kMaxVirtualSockets || !g_virtualSockets[s].active) {
+		return -1;
+	}
+	if (!data || length <= 0) {
+		return 0;
+	}
+	wasm_net_js_send(
+		binaryAddress,
+		static_cast<int>(g_virtualSockets[s].boundPort),
+		static_cast<int>(port),
+		data,
+		length
+	);
+	return 0;
+#else
 	if ( s == INVALID_SOCKET )
 	{
 		return -1;
@@ -453,10 +655,15 @@ int SocketLayer::SendTo( SOCKET s, const char *data, int length, unsigned int bi
 #endif
 
 	return 1; // error
+#endif
 }
 
 int SocketLayer::SendToTTL1( SOCKET s, const char *data, int length, char ip[ 16 ], unsigned short port )
 {
+#ifdef __EMSCRIPTEN__
+	unsigned int binaryAddress = inet_addr(ip);
+	return SendTo(s, data, length, binaryAddress, port);
+#else
 	int oldTTL;
 	socklen_t opLen=sizeof(oldTTL);
 	getsockopt(s, IPPROTO_IP, IP_TTL, ( char * ) & oldTTL, &opLen );
@@ -466,6 +673,7 @@ int SocketLayer::SendToTTL1( SOCKET s, const char *data, int length, char ip[ 16
 	int res = SendTo(s, data, length, binaryAddress, port);
 	setsockopt(s, IPPROTO_IP, IP_TTL, ( char * ) & oldTTL, opLen );
 	return res;
+#endif
 }
 
 int SocketLayer::SendTo( SOCKET s, const char *data, int length, char ip[ 16 ], unsigned short port )
@@ -478,6 +686,12 @@ int SocketLayer::SendTo( SOCKET s, const char *data, int length, char ip[ 16 ], 
 #if !defined(_COMPATIBILITY_1) && !defined(_COMPATIBILITY_2)
 void SocketLayer::GetMyIP( char ipList[ 10 ][ 16 ] )
 {
+#ifdef __EMSCRIPTEN__
+	for (int i = 0; i < 10; ++i) {
+		ipList[i][0] = '\0';
+	}
+	strcpy(ipList[0], g_virtualLocalIp);
+#else
 	char ac[ 80 ];
 
 	if ( gethostname( ac, sizeof( ac ) ) == SOCKET_ERROR )
@@ -526,16 +740,24 @@ void SocketLayer::GetMyIP( char ipList[ 10 ][ 16 ] )
 		//cout << "Address " << i << ": " << inet_ntoa(addr) << endl;
 		strcpy( ipList[ i ], inet_ntoa( addr ) );
 	}
+#endif
 }
 #endif
 
 unsigned short SocketLayer::GetLocalPort ( SOCKET s )
 {
+#ifdef __EMSCRIPTEN__
+	if (s >= 1 && s < kMaxVirtualSockets && g_virtualSockets[s].active) {
+		return g_virtualSockets[s].boundPort;
+	}
+	return 0;
+#else
 	sockaddr_in sa;
 	socklen_t len = sizeof(sa);
 	if (getsockname(s, (sockaddr*)&sa, &len)!=0)
 		return 0;
 	return ntohs(sa.sin_port);
+#endif
 }
 
 #ifdef _MSC_VER
