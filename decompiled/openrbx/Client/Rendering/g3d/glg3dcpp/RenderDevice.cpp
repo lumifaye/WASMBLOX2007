@@ -502,6 +502,7 @@ void RenderDevice::setVideoMode() {
         if (debugLog) debugLog->println("Brightness set.");
     }
 
+    #ifndef G3D_OSMESA
     // Enable proper specular lighting
     if (GLCaps::supports("GL_EXT_separate_specular_color")) {
         if (debugLog) {
@@ -513,11 +514,13 @@ void RenderDevice::setVideoMode() {
     } else if (debugLog) {
         debugLog->println("Cannot enable separate specular lighting, extension not supported.\n");
     }
+    #endif
 
 
     // Make sure we use good interpolation.
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
 
+    #ifndef G3D_OSMESA
     // Smoothing by default on NVIDIA cards.  On ATI cards
     // there is a bug that causes shaders to generate incorrect
     // results and run at 0 fps, so we can't enable this.
@@ -538,6 +541,7 @@ void RenderDevice::setVideoMode() {
     if (GLCaps::supports("GL_NV_multisample_filter_hint")) {
         glHint(GL_MULTISAMPLE_FILTER_HINT_NV, GL_NICEST);
     }
+    #endif
 
     resetState();
 
@@ -658,7 +662,11 @@ RenderDevice::RenderState::RenderState(int width, int height, int htutc) :
 
     depthWrite(true),
     colorWrite(true),
+    #ifdef G3D_OSMESA
+    alphaWrite(true),
+    #else
     alphaWrite(false),
+    #endif
 
     depthTest(DEPTH_LEQUAL),
     alphaTest(ALPHA_ALWAYS_PASS),
@@ -778,7 +786,11 @@ void RenderDevice::resetState() {
 
         _glViewport(state.viewport.x0(), state.viewport.y0(), state.viewport.width(), state.viewport.height());
         glDepthMask(GL_TRUE);
+        #ifdef G3D_OSMESA
+        glColorMask(1,1,1,1);
+        #else
         glColorMask(1,1,1,0);
+        #endif
 
         if (GLCaps::supports_GL_EXT_stencil_two_side()) {
             glActiveStencilFaceEXT(GL_BACK);
