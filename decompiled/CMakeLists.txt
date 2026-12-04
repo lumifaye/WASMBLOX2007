@@ -662,5 +662,5 @@ target_link_options(openrbx PRIVATE
   "-sSTACK_SIZE=5242880"
   "-sFORCE_FILESYSTEM=1"
   "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','FS','UTF8ToString','HEAPU8','HEAPF64']"
-  "-sEXPORTED_FUNCTIONS=['_malloc','_free','_rbx_init','_rbx_resize','_rbx_set_quality','_rbx_set_mobile_mode','_rbx_set_volume','_rbx_frame','_rbx_show_gui','_rbx_perf','_rbx_verb_state','_rbx_do_verb','_rbx_width','_rbx_height','_rbx_run_lua','_rbx_load_place','_rbx_set_running','_rbx_is_running','_rbx_play_solo','_rbx_mouse','_rbx_mouse_delta','_rbx_key']"
+  "-sEXPORTED_FUNCTIONS=['_malloc','_free','_rbx_init','_rbx_init_headless','_rbx_reset','_rbx_resize','_rbx_set_quality','_rbx_set_mobile_mode','_rbx_set_volume','_rbx_frame','_rbx_step_headless','_rbx_net_set_ip','_rbx_net_push','_rbx_net_poll','_rbx_net_drop_peer','_rbx_chat','_rbx_get_player_count','_rbx_show_gui','_rbx_perf','_rbx_verb_state','_rbx_do_verb','_rbx_width','_rbx_height','_rbx_run_lua','_rbx_load_place','_rbx_set_running','_rbx_is_running','_rbx_play_solo','_rbx_mouse','_rbx_mouse_delta','_rbx_key']"
 )
