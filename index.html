@@ -1,4 +1,8 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c1117">
 <title>OpenRBX Player</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -75,21 +79,25 @@
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 
   /* Stage: the game fills the browser window (not the fullscreen API); everything else floats over it. */
-  .stage { position: fixed; inset: 0; background: #000; overflow: hidden; }
+  .stage { position: fixed; inset: 0; height: 100dvh; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   canvas#view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: #000; outline: none; cursor: none; touch-action: none; }
+  .stage.is-touch canvas#view { cursor: default; }
   canvas#view.smooth { image-rendering: auto; }
   canvas#view.crisp { image-rendering: pixelated; }
   .stage:not(.live) canvas#view { visibility: hidden; }
   .focus-hint {
-    position: absolute; left: 12px; bottom: 10px; font: 12px var(--mono); color: var(--stage-fg); z-index: 3;
+    position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    font: 12px var(--mono); color: var(--stage-fg); z-index: 3;
     background: color-mix(in srgb, var(--stage) 72%, transparent); padding: 3px 8px; border-radius: 4px;
     pointer-events: none; opacity: 0; transition: opacity .2s;
   }
-  .stage.live:not(.focused) .focus-hint { opacity: 1; }
+  .stage.live:not(.focused):not(.is-touch) .focus-hint { opacity: 1; }
 
   .boot {
-    position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; padding: 14px; z-index: 6; background: rgba(0,0,0,.55);
-    color: var(--stage-fg);
+    position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch;
+    display: grid; place-items: center;
+    padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+    z-index: 6; background: rgba(0,0,0,.55); color: var(--stage-fg); user-select: text; -webkit-user-select: text;
   }
   .boot[hidden] { display: none; }
   .boot-card {
@@ -205,24 +213,109 @@
     max-height: calc(100% - 24px); overflow: auto;
   }
   /* The engine draws its own menu bar across the top ~7% of the view; keep clear of it. */
-  .palette { left: max(10px, env(safe-area-inset-left, 0px)); top: 56px; width: 188px; max-height: calc(100% - 128px); }
-  .insert { right: max(10px, env(safe-area-inset-right, 0px)); top: 56px; width: 188px; }
-  @media (max-width: 560px) { .palette, .insert { width: 150px; } }
+  .palette { left: max(10px, env(safe-area-inset-left, 0px)); top: max(62px, calc(env(safe-area-inset-top, 0px) + 52px)); width: 188px; max-height: calc(100% - 140px); }
+  .insert { right: max(10px, env(safe-area-inset-right, 0px)); top: max(62px, calc(env(safe-area-inset-top, 0px) + 52px)); width: 188px; }
+  @media (max-width: 560px) { .palette, .insert { width: 156px; max-height: 52dvh; } }
+  .float-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .float-head h4 { margin: 0; }
+  .float-close { appearance: none; border: 1px solid rgba(255,255,255,.18); background: #1b232c; color: var(--stage-fg); border-radius: 4px; padding: 0 6px; font-size: 13px; line-height: 1.4; cursor: pointer; }
   .float h4 { margin: 0 0 4px; font: 600 11px var(--body); letter-spacing: .06em; text-transform: uppercase; color: #9fb0bf; }
   .float .grp { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .float .btn { padding: 4px 6px; font-size: 12px; background: #1b232c; border-color: rgba(255,255,255,.16); color: var(--stage-fg); text-align: center; }
+  .float .btn { padding: 5px 6px; font-size: 12px; background: #1b232c; border-color: rgba(255,255,255,.16); color: var(--stage-fg); text-align: center; }
   .float .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .debug {
     position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(440px, 100%);
-    display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow: auto;
+    display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow: auto; -webkit-overflow-scrolling: touch;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
     padding-right: max(12px, env(safe-area-inset-right, 0px));
-    background: color-mix(in srgb, var(--bg) 92%, transparent); border-left: 1px solid var(--line); backdrop-filter: blur(6px);
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    background: color-mix(in srgb, var(--bg) 94%, transparent); border-left: 1px solid var(--line); backdrop-filter: blur(6px);
+    user-select: text; -webkit-user-select: text;
   }
   .debug .card { flex: none; }
   .debug .bar-tools { border-top: 0; }
   .debug .scene-note:empty { display: none; }
   .dbg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .dbg-head h1 { margin: 0; font: 700 16px/1.2 var(--display); }
+
+  /* Floating mobile & quick-access HUD */
+  .hud-bar {
+    position: absolute; right: max(10px, env(safe-area-inset-right, 0px));
+    top: max(30px, calc(env(safe-area-inset-top, 0px) + 26px));
+    z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end;
+    max-width: calc(100% - 20px); pointer-events: none;
+  }
+  .stage:not(.live) .hud-bar { display: none; }
+  .hud-btn {
+    pointer-events: auto; appearance: none; border: 1px solid rgba(255,255,255,.22);
+    background: rgba(12,17,23,.78); color: var(--stage-fg); border-radius: 999px;
+    padding: 5px 11px; font: 500 12px/1.3 var(--body); cursor: pointer;
+    backdrop-filter: blur(4px); touch-action: manipulation;
+  }
+  .hud-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .hud-btn:active { transform: scale(.96); }
+
+  /* On-screen multi-touch controls (thumbstick + action cluster) */
+  .touch-controls {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  }
+  .stage:not(.live) .touch-controls { display: none !important; }
+  .touch-stick {
+    position: absolute;
+    left: max(18px, calc(env(safe-area-inset-left, 0px) + 14px));
+    bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+    width: 124px; height: 124px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.08) 0%, rgba(12,17,23,.58) 100%);
+    border: 2px solid rgba(255,255,255,.24);
+    pointer-events: auto; touch-action: none;
+    display: grid; place-items: center;
+  }
+  .touch-stick::after {
+    content: "MOVE"; position: absolute; bottom: 8px; font: 600 9px var(--mono);
+    letter-spacing: .1em; color: rgba(232,237,242,.45); pointer-events: none;
+  }
+  .touch-puck {
+    width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(232,237,242,.82); border: 2px solid rgba(13,105,172,.9);
+    box-shadow: 0 3px 10px rgba(0,0,0,.45);
+    transform: translate3d(0, 0, 0); pointer-events: none;
+  }
+  .touch-stick.active .touch-puck { background: #4ea5ea; }
+
+  .touch-actions {
+    position: absolute;
+    right: max(18px, calc(env(safe-area-inset-right, 0px) + 14px));
+    bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+    display: grid; grid-template-columns: repeat(2, auto); gap: 10px; align-items: end; justify-items: end;
+    pointer-events: none;
+  }
+  .touch-zoom-col { display: flex; gap: 8px; grid-column: 1 / -1; justify-self: end; }
+  .t-btn {
+    pointer-events: auto; touch-action: none; appearance: none;
+    border: 2px solid rgba(255,255,255,.26); background: rgba(12,17,23,.66); color: var(--stage-fg);
+    border-radius: 50%; font: 700 12px/1 var(--display); cursor: pointer;
+    display: grid; place-items: center; box-shadow: 0 3px 10px rgba(0,0,0,.4);
+  }
+  .t-btn.sm { width: 44px; height: 44px; font-size: 15px; }
+  .t-btn.md { width: 56px; height: 56px; font-size: 11px; }
+  .t-btn.jump { width: 72px; height: 72px; font-size: 13px; background: rgba(13,105,172,.78); border-color: rgba(125,196,248,.65); }
+  .t-btn.pressed, .t-btn:active { background: var(--accent); border-color: #fff; color: var(--accent-fg); transform: scale(.94); }
+
+  @media (max-width: 640px), (pointer: coarse) {
+    /* Prevent iOS Safari auto-zoom when focusing inputs/selects/textareas */
+    .boot select, .boot input[type="text"], .select, .text-input, textarea#lua, textarea#placeXml { font-size: 16px; }
+    .btn { padding: 8px 12px; }
+    .touch-stick { width: 112px; height: 112px; }
+    .touch-puck { width: 46px; height: 46px; }
+    .t-btn.jump { width: 66px; height: 66px; }
+    .t-btn.md { width: 52px; height: 52px; }
+  }
+  @media (max-height: 440px) and (orientation: landscape) {
+    .touch-stick { width: 98px; height: 98px; bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+    .touch-actions { bottom: max(10px, env(safe-area-inset-bottom, 0px)); gap: 8px; }
+    .t-btn.jump { width: 60px; height: 60px; }
+  }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -301,6 +394,28 @@
 
   <aside class="float palette" id="palette" hidden aria-label="Tools"></aside>
   <aside class="float insert" id="insertPanel" hidden aria-label="Insert"></aside>
+
+  <div class="hud-bar" id="hudBar" aria-label="Quick controls">
+    <button class="hud-btn" type="button" id="hudSoloBtn" title="Spawn Play Solo character">Play Solo</button>
+    <button class="hud-btn" type="button" id="hudToolsBtn" aria-pressed="false" title="Toggle studio tools">Tools</button>
+    <button class="hud-btn" type="button" id="hudInsertBtn" aria-pressed="false" title="Toggle insert menu">Insert</button>
+    <button class="hud-btn" type="button" id="hudTouchBtn" aria-pressed="false" title="Toggle on-screen touch controls">Touch</button>
+    <button class="hud-btn" type="button" id="hudMenuBtn" aria-pressed="false" title="Open debug &amp; place menu (`)">Menu</button>
+  </div>
+
+  <div class="touch-controls" id="touchControls" hidden aria-label="Touch controls">
+    <div class="touch-stick" id="touchStick" aria-label="Movement thumbstick">
+      <div class="touch-puck" id="touchPuck"></div>
+    </div>
+    <div class="touch-actions">
+      <div class="touch-zoom-col">
+        <button class="t-btn sm" type="button" id="touchZoomOut" aria-label="Zoom out">−</button>
+        <button class="t-btn sm" type="button" id="touchZoomIn" aria-label="Zoom in">+</button>
+      </div>
+      <button class="t-btn md" type="button" id="touchActionBtn" aria-label="Click or use tool">Use</button>
+      <button class="t-btn jump" type="button" id="touchJumpBtn" aria-label="Jump">Jump</button>
+    </div>
+  </div>
 
   <aside class="debug" id="debug" hidden aria-label="Debug tools">
     <div class="dbg-head">
@@ -405,8 +520,8 @@ print("dropped 5 bricks")</textarea>
           <ul>
             <li><kbd>Right mouse</kbd> drag to turn the camera, wheel to zoom.</li>
             <li>Left click uses tools and the engine menu.</li>
-            <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> and the arrow keys move a character once Play Solo is running.</li>
-            <li>On a touch screen, drag to turn the camera and tap to click.</li>
+            <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, and <kbd>Space</kbd> move and jump once Play Solo is running.</li>
+            <li>On phones &amp; tablets: use the left thumbstick to walk, <b>Jump</b> / <b>Use</b> on the right, drag the view to turn the camera, pinch with two fingers (or <b>−</b> / <b>+</b>) to zoom, tap to click, and tap <b>Menu</b> for places, Lua, and content packs.</li>
           </ul>
           <h3>What this is</h3>
           <p>The OpenRBX engine (a 2007 Roblox reconstruction) built for the browser: physics, Lua and the renderer are the real code, running offline in a single thread. There is no networking, sound or multiplayer.</p>
@@ -451,6 +566,17 @@ print("dropped 5 bricks")</textarea>
   var ghDownloading = false;
   var pendingBootPlace = null;           // {name, bytes}
   var wasmBytes = null;
+  var isCoarseTouch = (function () {
+    return !!(
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+      ("ontouchstart" in window) ||
+      (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
+    );
+  })();
+  if (isCoarseTouch) {
+    $("stage").classList.add("is-touch");
+    $("size").value = "250";
+  }
 
   /* ---------- status + log ---------- */
   function setStatus(text, state) { var el = $("status"); el.textContent = text; el.dataset.state = state || "busy"; }
@@ -846,8 +972,16 @@ print("dropped 5 bricks")</textarea>
     $("bootMsg").hidden = true;
     setStatus("Starting…", "busy");
     var tall = Number($("size").value) || 300;
-    var aspect = Math.max(1, Math.min(2.4, window.innerWidth / Math.max(1, window.innerHeight)));
-    H = tall; W = Math.round(tall * aspect / 2) * 2;
+    var rawAspect = window.innerWidth / Math.max(1, window.innerHeight);
+    var aspect = Math.max(0.55, Math.min(2.4, rawAspect));
+    if (aspect < 1) {
+      // Portrait phone/tablet: treat selected size as the short (horizontal) dimension so CPU load stays fast.
+      W = Math.max(160, Math.round(tall / 2) * 2);
+      H = Math.min(520, Math.max(200, Math.round((W / aspect) / 2) * 2));
+    } else {
+      H = tall;
+      W = Math.round(tall * aspect / 2) * 2;
+    }
 
     var logSys = function (t) { log(t, "sys"); };
     return resolveInitialPlace().then(function (initPlace) {
@@ -901,9 +1035,10 @@ print("dropped 5 bricks")</textarea>
       $("stage").classList.add("live");
       enableControls();
       updateContentInfo();
+      if (isCoarseTouch) setTouchControls(true);
       setStatus("Running", "live");
       canvas.focus();
-      showToast("Press ` for the debug tools", 6000);
+      showToast(isCoarseTouch ? "Drag to look, pinch to zoom, tap Menu for places & content" : "Press ` or click Menu for the debug tools", 6000);
       requestAnimationFrame(tick);
     }).catch(function (err) {
       console.error(err);
@@ -1205,31 +1340,30 @@ print("dropped 5 bricks")</textarea>
     return pickedFromInputs().files.some(function (f) { return f.parts[f.parts.length - 1].toLowerCase() === "comics.fnt"; });
   }
 
-  /* ---------- input ---------- */
+  /* ---------- input (mouse, multi-touch look + pinch-to-zoom, virtual thumbstick & HUD) ---------- */
   var canvas = $("view");
-  function toEngine(e) {
+  var lastCursor = [Math.floor(W / 2), Math.floor(H / 2)];
+  function toEngineXY(clientX, clientY) {
     var r = canvas.getBoundingClientRect();
     // The canvas letterboxes its bitmap (object-fit: contain), so map through the drawn rectangle.
-    var scale = Math.min(r.width / W, r.height / H);
+    var scale = Math.min(r.width / W, r.height / H) || 1;
     var dw = W * scale, dh = H * scale;
-    var x = (e.clientX - r.left - (r.width - dw) / 2) / scale;
-    var y = (e.clientY - r.top - (r.height - dh) / 2) / scale;
-    return [Math.max(0, Math.min(W - 1, Math.round(x))), Math.max(0, Math.min(H - 1, Math.round(y)))];
+    var x = (clientX - r.left - (r.width - dw) / 2) / scale;
+    var y = (clientY - r.top - (r.height - dh) / 2) / scale;
+    var pt = [Math.max(0, Math.min(W - 1, Math.round(x))), Math.max(0, Math.min(H - 1, Math.round(y)))];
+    lastCursor = pt;
+    return pt;
   }
+  function toEngine(e) { return toEngineXY(e.clientX, e.clientY); }
 
-  var touch = null;
-  var drag = null;     // while the right button (or a finger) is down: last pointer position for raw deltas
-  canvas.addEventListener("pointermove", function (e) {
-    if (!M || e.pointerType === "touch" && !touch) return;
-    var p = toEngine(e);
-    api.mouse(5, p[0], p[1]);
-    if (drag) {
-      // The engine turns the camera from raw movement, not from absolute positions.
-      var dx = Math.round(e.clientX - drag.x), dy = Math.round(e.clientY - drag.y);
-      if (dx || dy) { api.mouseDelta(dx, dy); drag.x = e.clientX; drag.y = e.clientY; }
-    }
-    if (touch) touch.moved = touch.moved || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 8;
-  });
+  var mouseDrag = null;            // desktop right-mouse drag state
+  var canvasTouches = {};          // pointerId -> { x, y, startX, startY, t, moved }
+  var pinchDist = 0;
+  var pinchAcc = 0;
+  var multiTouchGesture = false;
+
+  function touchIds() { return Object.keys(canvasTouches); }
+
   canvas.addEventListener("pointerdown", function (e) {
     if (!M) return;
     canvas.focus();
@@ -1237,25 +1371,107 @@ print("dropped 5 bricks")</textarea>
     var p = toEngine(e);
     api.mouse(5, p[0], p[1]);
     if (e.pointerType === "touch") {
-      touch = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-      drag = { x: e.clientX, y: e.clientY };
-      api.mouse(1, p[0], p[1]);                         // dragging turns the camera
-    } else if (e.button === 0) api.mouse(3, p[0], p[1]);
-    else if (e.button === 2) { drag = { x: e.clientX, y: e.clientY }; api.mouse(1, p[0], p[1]); }
+      if (!isCoarseTouch) {
+        isCoarseTouch = true;
+        $("stage").classList.add("is-touch");
+        setTouchControls(true);
+      }
+      canvasTouches[e.pointerId] = {
+        x: e.clientX, y: e.clientY,
+        startX: e.clientX, startY: e.clientY,
+        t: performance.now(), moved: false
+      };
+      var ids = touchIds();
+      if (ids.length === 1) {
+        multiTouchGesture = false;
+        api.mouse(1, p[0], p[1]);   // single-finger drag orbits camera
+      } else if (ids.length === 2) {
+        multiTouchGesture = true;
+        var a = canvasTouches[ids[0]], b = canvasTouches[ids[1]];
+        a.moved = true; b.moved = true;
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchAcc = 0;
+      }
+    } else if (e.button === 0) {
+      api.mouse(3, p[0], p[1]);
+    } else if (e.button === 2) {
+      mouseDrag = { x: e.clientX, y: e.clientY };
+      api.mouse(1, p[0], p[1]);
+    }
     e.preventDefault();
   });
+
+  canvas.addEventListener("pointermove", function (e) {
+    if (!M) return;
+    if (e.pointerType === "touch") {
+      var rec = canvasTouches[e.pointerId];
+      if (!rec) return;
+      var dx = e.clientX - rec.x, dy = e.clientY - rec.y;
+      rec.x = e.clientX; rec.y = e.clientY;
+      if (Math.hypot(e.clientX - rec.startX, e.clientY - rec.startY) > 10) rec.moved = true;
+      var ids = touchIds();
+      if (ids.length === 1) {
+        var p = toEngine(e);
+        api.mouse(5, p[0], p[1]);
+        var rdx = Math.round(dx), rdy = Math.round(dy);
+        if (rdx || rdy) api.mouseDelta(rdx, rdy);
+      } else if (ids.length >= 2) {
+        var t0 = canvasTouches[ids[0]], t1 = canvasTouches[ids[1]];
+        var dist = Math.hypot(t0.x - t1.x, t0.y - t1.y);
+        var mid = toEngineXY((t0.x + t1.x) / 2, (t0.y + t1.y) / 2);
+        if (pinchDist > 0) {
+          pinchAcc += (pinchDist - dist);
+          while (Math.abs(pinchAcc) >= 22) {
+            api.mouse(pinchAcc < 0 ? 8 : 9, mid[0], mid[1]);
+            pinchAcc += pinchAcc < 0 ? 22 : -22;
+          }
+        }
+        pinchDist = dist;
+      }
+      return;
+    }
+    var pm = toEngine(e);
+    api.mouse(5, pm[0], pm[1]);
+    if (mouseDrag) {
+      var mdx = Math.round(e.clientX - mouseDrag.x), mdy = Math.round(e.clientY - mouseDrag.y);
+      if (mdx || mdy) { api.mouseDelta(mdx, mdy); mouseDrag.x = e.clientX; mouseDrag.y = e.clientY; }
+    }
+  });
+
+  function endCanvasTouch(e, allowTap) {
+    var rec = canvasTouches[e.pointerId];
+    if (!rec) return;
+    delete canvasTouches[e.pointerId];
+    var ids = touchIds();
+    var p = toEngine(e);
+    if (ids.length === 0) {
+      pinchDist = 0; pinchAcc = 0;
+      api.mouse(2, p[0], p[1]);
+      if (allowTap && !multiTouchGesture && !rec.moved && performance.now() - rec.t < 350) {
+        api.mouse(5, p[0], p[1]);
+        api.mouse(3, p[0], p[1]);
+        api.mouse(4, p[0], p[1]);
+      }
+      multiTouchGesture = false;
+    } else if (ids.length === 1) {
+      pinchDist = 0; pinchAcc = 0;
+    }
+  }
+
   canvas.addEventListener("pointerup", function (e) {
     if (!M) return;
+    if (e.pointerType === "touch") {
+      endCanvasTouch(e, true);
+      return;
+    }
     var p = toEngine(e);
-    if (e.pointerType === "touch" || e.button === 2) drag = null;
-    if (e.pointerType === "touch" && touch) {
-      api.mouse(2, p[0], p[1]);
-      if (!touch.moved && performance.now() - touch.t < 350) { api.mouse(3, p[0], p[1]); api.mouse(4, p[0], p[1]); }
-      touch = null;
-    } else if (e.button === 0) api.mouse(4, p[0], p[1]);
-    else if (e.button === 2) api.mouse(2, p[0], p[1]);
+    if (e.button === 0) api.mouse(4, p[0], p[1]);
+    else if (e.button === 2) { mouseDrag = null; api.mouse(2, p[0], p[1]); }
   });
-  canvas.addEventListener("pointercancel", function () { touch = null; drag = null; });
+  canvas.addEventListener("pointercancel", function (e) {
+    if (e.pointerType === "touch") endCanvasTouch(e, false);
+    else mouseDrag = null;
+  });
   canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   var wheelAcc = 0;
@@ -1288,6 +1504,11 @@ print("dropped 5 bricks")</textarea>
   }
   function sdlMods(e) { return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 0x40 : 0) | (e.altKey ? 0x100 : 0); }
 
+  function releaseAllHeldKeys() {
+    if (!M) return;
+    [119, 97, 115, 100, 87, 65, 83, 68, 273, 274, 275, 276, 32, 304, 306].forEach(function (k) { api.key(k, 0, 0); });
+  }
+
   canvas.addEventListener("keydown", function (e) {
     if (!M || e.code === "Backquote") return;
     var k = sdlKey(e);
@@ -1304,11 +1525,151 @@ print("dropped 5 bricks")</textarea>
   });
   canvas.addEventListener("blur", function () {
     // Release anything held so a character does not keep walking after focus moves away.
-    if (!M) return;
-    [87, 65, 83, 68, 273, 274, 275, 276, 32, 304, 306].forEach(function (k) { api.key(k, 0, 0); });
+    releaseAllHeldKeys();
     $("stage").classList.remove("focused");
   });
   canvas.addEventListener("focus", function () { $("stage").classList.add("focused"); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) releaseAllHeldKeys();
+  });
+
+  /* ---------- virtual thumbstick & mobile action buttons ---------- */
+  var touchControlsOn = false;
+  function setTouchControls(on) {
+    touchControlsOn = !!on;
+    $("touchControls").hidden = !touchControlsOn;
+    $("hudTouchBtn").setAttribute("aria-pressed", String(touchControlsOn));
+    if (!touchControlsOn) resetStick();
+  }
+  $("hudTouchBtn").onclick = function () { setTouchControls(!touchControlsOn); };
+
+  var stickEl = $("touchStick"), puckEl = $("touchPuck");
+  var stickPointerId = null;
+  var stickKeys = { w: false, a: false, s: false, d: false };
+  var KEY_MAP = { w: 119, a: 97, s: 115, d: 100 };
+
+  function applyStickKeys(next) {
+    ["w", "a", "s", "d"].forEach(function (k) {
+      var v = !!next[k];
+      if (stickKeys[k] !== v) {
+        stickKeys[k] = v;
+        if (M) api.key(KEY_MAP[k], v ? 1 : 0, 0);
+      }
+    });
+  }
+
+  function resetStick() {
+    stickPointerId = null;
+    stickEl.classList.remove("active");
+    puckEl.style.transform = "translate3d(0px, 0px, 0px)";
+    applyStickKeys({ w: false, a: false, s: false, d: false });
+  }
+
+  function updateStickFromEvent(e) {
+    var r = stickEl.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var maxR = Math.max(24, r.width / 2 - 22);
+    var dx = e.clientX - cx, dy = e.clientY - cy;
+    var dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = dx / dist * maxR; dy = dy / dist * maxR; }
+    puckEl.style.transform = "translate3d(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px, 0px)";
+    var nx = dx / maxR, ny = dy / maxR;
+    var dead = 0.28;
+    applyStickKeys({
+      w: ny < -dead,
+      s: ny > dead,
+      a: nx < -dead,
+      d: nx > dead
+    });
+  }
+
+  stickEl.addEventListener("pointerdown", function (e) {
+    if (stickPointerId !== null) return;
+    stickPointerId = e.pointerId;
+    stickEl.classList.add("active");
+    try { stickEl.setPointerCapture(e.pointerId); } catch (x) {}
+    updateStickFromEvent(e);
+    e.preventDefault(); e.stopPropagation();
+  });
+  stickEl.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== stickPointerId) return;
+    updateStickFromEvent(e);
+    e.preventDefault(); e.stopPropagation();
+  });
+  stickEl.addEventListener("pointerup", function (e) {
+    if (e.pointerId !== stickPointerId) return;
+    resetStick();
+    e.preventDefault(); e.stopPropagation();
+  });
+  stickEl.addEventListener("pointercancel", function (e) {
+    if (e.pointerId !== stickPointerId) return;
+    resetStick();
+  });
+
+  function wireHoldKeyButton(btn, keyCode) {
+    var activeId = null;
+    function release() {
+      if (activeId === null) return;
+      activeId = null;
+      btn.classList.remove("pressed");
+      if (M) api.key(keyCode, 0, 0);
+    }
+    btn.addEventListener("pointerdown", function (e) {
+      if (activeId !== null) return;
+      activeId = e.pointerId;
+      btn.classList.add("pressed");
+      try { btn.setPointerCapture(e.pointerId); } catch (x) {}
+      if (M) api.key(keyCode, 1, 0);
+      e.preventDefault(); e.stopPropagation();
+    });
+    btn.addEventListener("pointerup", function (e) { if (e.pointerId === activeId) release(); e.preventDefault(); });
+    btn.addEventListener("pointercancel", function (e) { if (e.pointerId === activeId) release(); });
+  }
+  wireHoldKeyButton($("touchJumpBtn"), 32);
+
+  $("touchActionBtn").addEventListener("pointerdown", function (e) {
+    if (M) {
+      var cx = lastCursor[0] || Math.floor(W / 2), cy = lastCursor[1] || Math.floor(H / 2);
+      api.mouse(5, cx, cy);
+      api.mouse(3, cx, cy);
+    }
+    this.classList.add("pressed");
+    try { this.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault(); e.stopPropagation();
+  });
+  function releaseActionBtn(e) {
+    this.classList.remove("pressed");
+    if (M) {
+      var cx = lastCursor[0] || Math.floor(W / 2), cy = lastCursor[1] || Math.floor(H / 2);
+      api.mouse(4, cx, cy);
+    }
+    if (e) e.preventDefault();
+  }
+  $("touchActionBtn").addEventListener("pointerup", releaseActionBtn);
+  $("touchActionBtn").addEventListener("pointercancel", releaseActionBtn);
+
+  function wireZoomRepeatButton(btn, wheelType) {
+    var timer = 0;
+    function step() {
+      if (M) api.mouse(wheelType, Math.floor(W / 2), Math.floor(H / 2));
+    }
+    function stop() {
+      if (timer) { clearInterval(timer); timer = 0; }
+      btn.classList.remove("pressed");
+    }
+    btn.addEventListener("pointerdown", function (e) {
+      stop();
+      btn.classList.add("pressed");
+      try { btn.setPointerCapture(e.pointerId); } catch (x) {}
+      step();
+      timer = setInterval(step, 110);
+      e.preventDefault(); e.stopPropagation();
+    });
+    btn.addEventListener("pointerup", stop);
+    btn.addEventListener("pointercancel", stop);
+  }
+  wireZoomRepeatButton($("touchZoomIn"), 8);
+  wireZoomRepeatButton($("touchZoomOut"), 9);
 
   /* ---------- game mode: debug overlay, tool palette, insert panel, shell verbs ---------- */
   var toastTimer = 0;
@@ -1320,11 +1681,38 @@ print("dropped 5 bricks")</textarea>
   }
 
   var debugEl = $("debug");
+  function syncHudPressed() {
+    $("hudMenuBtn").setAttribute("aria-pressed", String(!debugEl.hidden));
+    $("hudToolsBtn").setAttribute("aria-pressed", String(!$("palette").hidden));
+    $("hudInsertBtn").setAttribute("aria-pressed", String(!$("insertPanel").hidden));
+  }
   function setDebug(on) {
     debugEl.hidden = !on;
+    syncHudPressed();
     if (!on && M) $("view").focus();
   }
   $("dbgClose").onclick = function () { setDebug(false); };
+  $("hudMenuBtn").onclick = function () { setDebug(debugEl.hidden); };
+  $("hudToolsBtn").onclick = function () {
+    $("palette").hidden = !$("palette").hidden;
+    refreshPalette();
+    syncHudPressed();
+  };
+  $("hudInsertBtn").onclick = function () {
+    $("insertPanel").hidden = !$("insertPanel").hidden;
+    syncHudPressed();
+  };
+  $("hudSoloBtn").onclick = function () {
+    if (!M) return;
+    if (!hasCI("/content", ["fonts", "character.rbxm"])) {
+      setDebug(true);
+      selectTab("place");
+      showToast("Download a MaximumADHD content pack first to enable Play Solo", 4000);
+      return;
+    }
+    $("soloBtn").click();
+    setTouchControls(true);
+  };
   // Capture phase: the engine must never see the key that opens the debug tools.
   window.addEventListener("keydown", function (e) {
     if (e.code !== "Backquote" && e.key !== "`") return;
@@ -1347,6 +1735,11 @@ print("dropped 5 bricks")</textarea>
   var paletteButtons = [];
   (function buildPalette() {
     var pal = $("palette");
+    var topHead = document.createElement("div"); topHead.className = "float-head";
+    var topTitle = document.createElement("h4"); topTitle.textContent = "Tools";
+    var closeBtn = document.createElement("button"); closeBtn.className = "float-close"; closeBtn.type = "button"; closeBtn.textContent = "×"; closeBtn.title = "Close tools";
+    closeBtn.onclick = function () { pal.hidden = true; syncHudPressed(); };
+    topHead.appendChild(topTitle); topHead.appendChild(closeBtn); pal.appendChild(topHead);
     PALETTE.forEach(function (g) {
       var wrap = document.createElement("div");
       var h = document.createElement("h4"); h.textContent = g[0]; wrap.appendChild(h);
@@ -1382,7 +1775,11 @@ print("dropped 5 bricks")</textarea>
   ];
   (function buildInsert() {
     var panel = $("insertPanel");
-    var h = document.createElement("h4"); h.textContent = "Insert"; panel.appendChild(h);
+    var head = document.createElement("div"); head.className = "float-head";
+    var h = document.createElement("h4"); h.textContent = "Insert";
+    var closeBtn = document.createElement("button"); closeBtn.className = "float-close"; closeBtn.type = "button"; closeBtn.textContent = "×"; closeBtn.title = "Close insert";
+    closeBtn.onclick = function () { panel.hidden = true; syncHudPressed(); };
+    head.appendChild(h); head.appendChild(closeBtn); panel.appendChild(head);
     var grid = document.createElement("div"); grid.className = "grp";
     INSERT.forEach(function (it) {
       var b = document.createElement("button");
@@ -1408,9 +1805,9 @@ print("dropped 5 bricks")</textarea>
       case "Exit": $("exitCard").hidden = false; break;
       case "ToggleFullScreen": toggleFullscreen(); break;
       case "Help": setDebug(true); selectTab("about"); break;
-      case "TogglePlayMode": $("palette").hidden = !$("palette").hidden; refreshPalette(); break;
-      case "ToggleToolbox": $("insertPanel").hidden = !$("insertPanel").hidden; break;
-      case "LockPlayMode": $("palette").hidden = true; break;
+      case "TogglePlayMode": $("palette").hidden = !$("palette").hidden; refreshPalette(); syncHudPressed(); break;
+      case "ToggleToolbox": $("insertPanel").hidden = !$("insertPanel").hidden; syncHudPressed(); break;
+      case "LockPlayMode": $("palette").hidden = true; syncHudPressed(); break;
     }
   }
   $("exitYes").onclick = function () { location.reload(); };
