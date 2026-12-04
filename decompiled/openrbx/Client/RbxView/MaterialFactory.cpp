@@ -56,7 +56,9 @@ G3D::ReferenceCountedPointer<G3D::Texture> MegaTextureProxy::resolve(G3D::Render
 		}
 
 		G3D::Texture::Settings params;
-		params.wrapMode = G3D::Texture::CLAMP;
+		params.wrapMode = G3D::Texture::TILE;
+		params.interpolateMode = G3D::Texture::BILINEAR_NO_MIPMAP;
+		params.autoMipMap = false;
 
 		texture =
 			G3D::Texture::fromGImage("MegaTexture", strip, G3D::TextureFormat::RGB8, G3D::Texture::DIM_2D, params);
