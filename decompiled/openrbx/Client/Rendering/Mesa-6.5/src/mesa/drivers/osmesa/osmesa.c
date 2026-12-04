@@ -459,13 +459,14 @@ osmesa_choose_line_function( GLcontext *ctx )
 #define INTERP_RGB 1
 #define INTERP_ALPHA 1
 #define SETUP_CODE \
-   const OSMesaContext osmesa = OSMESA_CONTEXT(ctx);
+   const OSMesaContext osmesa = OSMESA_CONTEXT(ctx); \
+   const GLboolean lequal = (ctx->Depth.Func == GL_LEQUAL);
 #define RENDER_SPAN( span ) {					\
    GLuint i;							\
    GLchan *img = PIXELADDR4(span.x, span.y); 			\
    for (i = 0; i < span.end; i++, img += 4) {			\
       const GLuint z = FixedToDepth(span.z);			\
-      if (z < zRow[i]) {					\
+      if (lequal ? (z <= zRow[i]) : (z < zRow[i])) {		\
          PACK_RGBA(img, FixedToChan(span.red),			\
             FixedToChan(span.green), FixedToChan(span.blue),	\
             FixedToChan(span.alpha));				\
@@ -494,6 +495,7 @@ osmesa_choose_line_function( GLcontext *ctx )
 #define DEPTH_TYPE DEFAULT_SOFTWARE_DEPTH_TYPE
 #define SETUP_CODE						\
    const OSMesaContext osmesa = OSMESA_CONTEXT(ctx);		\
+   const GLboolean lequal = (ctx->Depth.Func == GL_LEQUAL);	\
    GLuint pixel;						\
    PACK_RGBA((GLchan *) &pixel, v2->color[0], v2->color[1],	\
                                 v2->color[2], v2->color[3]);
@@ -503,7 +505,7 @@ osmesa_choose_line_function( GLcontext *ctx )
    GLuint *img = (GLuint *) PIXELADDR4(span.x, span.y);	\
    for (i = 0; i < span.end; i++) {			\
       const GLuint z = FixedToDepth(span.z);		\
-      if (z < zRow[i]) {				\
+      if (lequal ? (z <= zRow[i]) : (z < zRow[i])) {	\
          img[i] = pixel;				\
          zRow[i] = z;					\
       }							\
@@ -540,7 +542,7 @@ osmesa_choose_triangle_function( GLcontext *ctx )
                                         return (swrast_tri_func) NULL;
 
    if (swrast->_RasterMask == DEPTH_BIT &&
-       ctx->Depth.Func == GL_LESS &&
+       (ctx->Depth.Func == GL_LESS || ctx->Depth.Func == GL_LEQUAL) &&
        ctx->Depth.Mask == GL_TRUE &&
        ctx->Visual.depthBits == DEFAULT_SOFTWARE_DEPTH_BITS) {
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
@@ -691,6 +693,9 @@ osmesa_renderbuffer_storage(GLcontext *ctx, struct gl_renderbuffer *rb,
    else {
       _mesa_problem(ctx, "bad pixel format in osmesa renderbuffer_storage");
    }
+
+   rb->Width = width;
+   rb->Height = height;
 
    return GL_TRUE;
 }
