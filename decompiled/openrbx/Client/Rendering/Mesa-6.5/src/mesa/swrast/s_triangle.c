@@ -606,74 +606,201 @@ fast_persp_span(GLcontext *ctx, struct sw_span *span,
 		struct persp_info *info)
 {
    GLchan sample[4];  /* the filtered texture sample */
-
-  /* Instead of defining a function for each mode, a test is done
-   * between the outer and inner loops. This is to reduce code size
-   * and complexity. Observe that an optimizing compiler kills
-   * unused variables (for instance tf,sf,ti,si in case of GL_NEAREST).
-   */
-#define SPAN_NEAREST(DO_TEX,COMP)					\
-	for (i = 0; i < span->end; i++) {				\
-           GLdouble invQ = tex_coord[2] ?				\
-                                 (1.0 / tex_coord[2]) : 1.0;            \
-           GLfloat s_tmp = (GLfloat) (tex_coord[0] * invQ);		\
-           GLfloat t_tmp = (GLfloat) (tex_coord[1] * invQ);		\
-           GLint s = IFLOOR(s_tmp) & info->smask;	        	\
-           GLint t = IFLOOR(t_tmp) & info->tmask;	        	\
-           GLint pos = (t << info->twidth_log2) + s;			\
-           const GLchan *tex00 = info->texture + COMP * pos;		\
-           DO_TEX;							\
-           span->red += span->redStep;					\
-	   span->green += span->greenStep;				\
-           span->blue += span->blueStep;				\
-	   span->alpha += span->alphaStep;				\
-	   tex_coord[0] += tex_step[0];					\
-	   tex_coord[1] += tex_step[1];					\
-	   tex_coord[2] += tex_step[2];					\
-           dest += 4;							\
-	}
-
-#define SPAN_LINEAR(DO_TEX,COMP)					\
-	for (i = 0; i < span->end; i++) {				\
-           GLdouble invQ = tex_coord[2] ?				\
-                                 (1.0 / tex_coord[2]) : 1.0;            \
-           const GLfloat s_tmp = (GLfloat) (tex_coord[0] * invQ);	\
-           const GLfloat t_tmp = (GLfloat) (tex_coord[1] * invQ);	\
-           const GLfixed s_fix = FloatToFixed(s_tmp) - FIXED_HALF;	\
-           const GLfixed t_fix = FloatToFixed(t_tmp) - FIXED_HALF;      \
-           const GLint s = FixedToInt(FixedFloor(s_fix)) & info->smask;	\
-           const GLint t = FixedToInt(FixedFloor(t_fix)) & info->tmask;	\
-           const GLfixed sf = s_fix & FIXED_FRAC_MASK;			\
-           const GLfixed tf = t_fix & FIXED_FRAC_MASK;			\
-           const GLint pos = (t << info->twidth_log2) + s;		\
-           const GLchan *tex00 = info->texture + COMP * pos;		\
-           const GLchan *tex10 = tex00 + info->tbytesline;		\
-           const GLchan *tex01 = tex00 + COMP;				\
-           const GLchan *tex11 = tex10 + COMP;				\
-           if (t == info->tmask) {					\
-              tex10 -= info->tsize;					\
-              tex11 -= info->tsize;					\
-           }								\
-           if (s == info->smask) {					\
-              tex01 -= info->tbytesline;				\
-              tex11 -= info->tbytesline;				\
-           }								\
-           DO_TEX;							\
-           span->red   += span->redStep;				\
-	   span->green += span->greenStep;				\
-           span->blue  += span->blueStep;				\
-	   span->alpha += span->alphaStep;				\
-	   tex_coord[0] += tex_step[0];					\
-	   tex_coord[1] += tex_step[1];					\
-	   tex_coord[2] += tex_step[2];					\
-           dest += 4;							\
-	}
-
    GLuint i;
    GLfloat tex_coord[3], tex_step[3];
    GLchan *dest = span->array->rgba[0];
-
+   const GLubyte *mask = span->array->mask;
+   const GLbitfield origInterpMask = span->interpMask;
+   const GLbitfield origArrayMask = span->arrayMask;
    const GLuint savedTexEnable = ctx->Texture._EnabledUnits;
+   const GLboolean savedDepthTest = ctx->Depth.Test;
+   GLboolean earlyZ = GL_FALSE;
+   GLboolean useMask = GL_FALSE;
+
+   if (savedDepthTest && !ctx->Stencil.Enabled && !ctx->Color.AlphaEnabled &&
+       !(SWRAST_CONTEXT(ctx)->_RasterMask & CLIP_BIT) &&
+       span->primitive == GL_POLYGON && !(origArrayMask & SPAN_MASK) &&
+       ctx->DrawBuffer->Visual.depthBits > 0) {
+      _mesa_memset(span->array->mask, 1, span->end);
+      span->writeAll = GL_TRUE;
+      if (span->interpMask & SPAN_Z) {
+         _swrast_span_interpolate_z(ctx, span);
+      }
+      if (!_swrast_depth_test_span(ctx, span)) {
+         span->interpMask = origInterpMask;
+         span->arrayMask = origArrayMask;
+         return;
+      }
+      earlyZ = GL_TRUE;
+      if (!span->writeAll) {
+         span->arrayMask |= SPAN_MASK;
+         useMask = GL_TRUE;
+      }
+   }
+
+#define SPAN_NEAREST(DO_TEX,COMP)						\
+   do {										\
+      GLfloat s0 = 0.0f, t0 = 0.0f;						\
+      GLboolean haveS0 = GL_FALSE;						\
+      for (i = 0; i < span->end; ) {						\
+         const GLuint rem = span->end - i;					\
+         const GLuint step = rem >= 16 ? 16 : rem;				\
+         GLuint k;								\
+         if (useMask) {								\
+            GLubyte any = 0;							\
+            for (k = 0; k < step; k++) {					\
+               any |= mask[i + k];						\
+            }									\
+            if (!any) {								\
+               const GLint istep = (GLint) step;				\
+               span->red   += span->redStep * istep;				\
+               span->green += span->greenStep * istep;				\
+               span->blue  += span->blueStep * istep;				\
+               span->alpha += span->alphaStep * istep;				\
+               dest += step * 4;						\
+               tex_coord[0] += tex_step[0] * (GLfloat) step;			\
+               tex_coord[1] += tex_step[1] * (GLfloat) step;			\
+               tex_coord[2] += tex_step[2] * (GLfloat) step;			\
+               haveS0 = GL_FALSE;						\
+               i += step;							\
+               continue;							\
+            }									\
+         }									\
+         if (!haveS0) {								\
+            const GLfloat invQ0 = tex_coord[2] ? (1.0f / tex_coord[2]) : 1.0f;	\
+            s0 = tex_coord[0] * invQ0;						\
+            t0 = tex_coord[1] * invQ0;						\
+         }									\
+         {									\
+            const GLfloat q1 = tex_coord[2] + tex_step[2] * (GLfloat) step;	\
+            const GLfloat invQ1 = q1 ? (1.0f / q1) : 1.0f;			\
+            const GLfloat s1_raw = (tex_coord[0] + tex_step[0] * (GLfloat) step) * invQ1; \
+            const GLfloat t1_raw = (tex_coord[1] + tex_step[1] * (GLfloat) step) * invQ1; \
+            const GLint baseS = ((GLint) s0) & ~info->smask;			\
+            const GLint baseT = ((GLint) t0) & ~info->tmask;			\
+            const GLfixed s0_fix = FloatToFixed(s0 - (GLfloat) baseS);		\
+            const GLfixed t0_fix = FloatToFixed(t0 - (GLfloat) baseT);		\
+            const GLfixed s1_fix = FloatToFixed(s1_raw - (GLfloat) baseS);	\
+            const GLfixed t1_fix = FloatToFixed(t1_raw - (GLfloat) baseT);	\
+            const GLfixed ds_fix = (step == 16) ? ((s1_fix - s0_fix) >> 4) : ((s1_fix - s0_fix) / (GLint) step); \
+            const GLfixed dt_fix = (step == 16) ? ((t1_fix - t0_fix) >> 4) : ((t1_fix - t0_fix) / (GLint) step); \
+            GLfixed s_fix = s0_fix;						\
+            GLfixed t_fix = t0_fix;						\
+            for (k = 0; k < step; k++) {					\
+               if (!useMask || mask[i + k]) {					\
+                  const GLint s = FixedToInt(FixedFloor(s_fix)) & info->smask;	\
+                  const GLint t = FixedToInt(FixedFloor(t_fix)) & info->tmask;	\
+                  const GLint pos = (t << info->twidth_log2) + s;		\
+                  const GLchan *tex00 = info->texture + COMP * pos;		\
+                  DO_TEX;							\
+               }								\
+               span->red += span->redStep;					\
+               span->green += span->greenStep;					\
+               span->blue += span->blueStep;					\
+               span->alpha += span->alphaStep;					\
+               s_fix += ds_fix;							\
+               t_fix += dt_fix;							\
+               dest += 4;							\
+            }									\
+            tex_coord[0] += tex_step[0] * (GLfloat) step;			\
+            tex_coord[1] += tex_step[1] * (GLfloat) step;			\
+            tex_coord[2] = q1;							\
+            s0 = s1_raw;							\
+            t0 = t1_raw;							\
+            haveS0 = GL_TRUE;							\
+         }									\
+         i += step;								\
+      }										\
+   } while (0)
+
+#define SPAN_LINEAR(DO_TEX,COMP)						\
+   do {										\
+      GLfloat s0 = 0.0f, t0 = 0.0f;						\
+      GLboolean haveS0 = GL_FALSE;						\
+      for (i = 0; i < span->end; ) {						\
+         const GLuint rem = span->end - i;					\
+         const GLuint step = rem >= 16 ? 16 : rem;				\
+         GLuint k;								\
+         if (useMask) {								\
+            GLubyte any = 0;							\
+            for (k = 0; k < step; k++) {					\
+               any |= mask[i + k];						\
+            }									\
+            if (!any) {								\
+               const GLint istep = (GLint) step;				\
+               span->red   += span->redStep * istep;				\
+               span->green += span->greenStep * istep;				\
+               span->blue  += span->blueStep * istep;				\
+               span->alpha += span->alphaStep * istep;				\
+               dest += step * 4;						\
+               tex_coord[0] += tex_step[0] * (GLfloat) step;			\
+               tex_coord[1] += tex_step[1] * (GLfloat) step;			\
+               tex_coord[2] += tex_step[2] * (GLfloat) step;			\
+               haveS0 = GL_FALSE;						\
+               i += step;							\
+               continue;							\
+            }									\
+         }									\
+         if (!haveS0) {								\
+            const GLfloat invQ0 = tex_coord[2] ? (1.0f / tex_coord[2]) : 1.0f;	\
+            s0 = tex_coord[0] * invQ0;						\
+            t0 = tex_coord[1] * invQ0;						\
+         }									\
+         {									\
+            const GLfloat q1 = tex_coord[2] + tex_step[2] * (GLfloat) step;	\
+            const GLfloat invQ1 = q1 ? (1.0f / q1) : 1.0f;			\
+            const GLfloat s1_raw = (tex_coord[0] + tex_step[0] * (GLfloat) step) * invQ1; \
+            const GLfloat t1_raw = (tex_coord[1] + tex_step[1] * (GLfloat) step) * invQ1; \
+            const GLint baseS = ((GLint) s0) & ~info->smask;			\
+            const GLint baseT = ((GLint) t0) & ~info->tmask;			\
+            const GLfixed s0_fix = FloatToFixed(s0 - (GLfloat) baseS) - FIXED_HALF;\
+            const GLfixed t0_fix = FloatToFixed(t0 - (GLfloat) baseT) - FIXED_HALF;\
+            const GLfixed s1_fix = FloatToFixed(s1_raw - (GLfloat) baseS) - FIXED_HALF;\
+            const GLfixed t1_fix = FloatToFixed(t1_raw - (GLfloat) baseT) - FIXED_HALF;\
+            const GLfixed ds_fix = (step == 16) ? ((s1_fix - s0_fix) >> 4) : ((s1_fix - s0_fix) / (GLint) step); \
+            const GLfixed dt_fix = (step == 16) ? ((t1_fix - t0_fix) >> 4) : ((t1_fix - t0_fix) / (GLint) step); \
+            GLfixed s_fix = s0_fix;						\
+            GLfixed t_fix = t0_fix;						\
+            for (k = 0; k < step; k++) {					\
+               if (!useMask || mask[i + k]) {					\
+                  const GLint s = FixedToInt(FixedFloor(s_fix)) & info->smask;	\
+                  const GLint t = FixedToInt(FixedFloor(t_fix)) & info->tmask;	\
+                  const GLfixed sf = s_fix & FIXED_FRAC_MASK;			\
+                  const GLfixed tf = t_fix & FIXED_FRAC_MASK;			\
+                  const GLint pos = (t << info->twidth_log2) + s;		\
+                  const GLchan *tex00 = info->texture + COMP * pos;		\
+                  const GLchan *tex10 = tex00 + info->tbytesline;		\
+                  const GLchan *tex01 = tex00 + COMP;				\
+                  const GLchan *tex11 = tex10 + COMP;				\
+                  if (t == info->tmask) {					\
+                     tex10 -= info->tsize;					\
+                     tex11 -= info->tsize;					\
+                  }								\
+                  if (s == info->smask) {					\
+                     tex01 -= info->tbytesline;					\
+                     tex11 -= info->tbytesline;					\
+                  }								\
+                  DO_TEX;							\
+               }								\
+               span->red   += span->redStep;					\
+               span->green += span->greenStep;					\
+               span->blue  += span->blueStep;					\
+               span->alpha += span->alphaStep;					\
+               s_fix += ds_fix;							\
+               t_fix += dt_fix;							\
+               dest += 4;							\
+            }									\
+            tex_coord[0] += tex_step[0] * (GLfloat) step;			\
+            tex_coord[1] += tex_step[1] * (GLfloat) step;			\
+            tex_coord[2] = q1;							\
+            s0 = s1_raw;							\
+            t0 = t1_raw;							\
+            haveS0 = GL_TRUE;							\
+         }									\
+         i += step;								\
+      }										\
+   } while (0)
+
    ctx->Texture._EnabledUnits = 0;
 
    tex_coord[0] = span->tex[0][0]  * (info->smask + 1);
@@ -704,6 +831,9 @@ fast_persp_span(GLcontext *ctx, struct sw_span *span,
             break;
          default:
             _mesa_problem(ctx, "bad tex env mode (5) in SPAN_LINEAR");
+            ctx->Texture._EnabledUnits = savedTexEnable;
+            span->interpMask = origInterpMask;
+            span->arrayMask = origArrayMask;
             return;
          }
          break;
@@ -726,6 +856,9 @@ fast_persp_span(GLcontext *ctx, struct sw_span *span,
             break;
          default:
             _mesa_problem(ctx, "bad tex env mode (6) in SPAN_LINEAR");
+            ctx->Texture._EnabledUnits = savedTexEnable;
+            span->interpMask = origInterpMask;
+            span->arrayMask = origArrayMask;
             return;
          }
          break;
@@ -751,6 +884,9 @@ fast_persp_span(GLcontext *ctx, struct sw_span *span,
             break;
          default:
             _mesa_problem(ctx, "bad tex env mode (7) in SPAN_LINEAR");
+            ctx->Texture._EnabledUnits = savedTexEnable;
+            span->interpMask = origInterpMask;
+            span->arrayMask = origArrayMask;
             return;
          }
          break;
@@ -773,6 +909,9 @@ fast_persp_span(GLcontext *ctx, struct sw_span *span,
             break;
          default:
             _mesa_problem(ctx, "bad tex env mode (8) in SPAN_LINEAR");
+            ctx->Texture._EnabledUnits = savedTexEnable;
+            span->interpMask = origInterpMask;
+            span->arrayMask = origArrayMask;
             return;
          }
          break;
@@ -781,13 +920,27 @@ fast_persp_span(GLcontext *ctx, struct sw_span *span,
    }
    
    ASSERT(span->arrayMask & SPAN_RGBA);
-   _swrast_write_rgba_span(ctx, span);
+   if (earlyZ && (SWRAST_CONTEXT(ctx)->_RasterMask & ~(DEPTH_BIT | TEXTURE_BIT)) == 0 &&
+       !(span->arrayMask & SPAN_XY)) {
+      struct gl_renderbuffer *rb = ctx->DrawBuffer->_ColorDrawBuffers[0][0];
+      rb->PutRow(ctx, rb, span->end, span->x, span->y, span->array->rgba,
+                 useMask ? span->array->mask : NULL);
+   }
+   else {
+      if (earlyZ) {
+         ctx->Depth.Test = GL_FALSE;
+      }
+      _swrast_write_rgba_span(ctx, span);
+      ctx->Depth.Test = savedDepthTest;
+   }
 
 #undef SPAN_NEAREST
 #undef SPAN_LINEAR
 
    /* restore state */
    ctx->Texture._EnabledUnits = savedTexEnable;
+   span->interpMask = origInterpMask;
+   span->arrayMask = origArrayMask;
 }
 
 
