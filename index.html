@@ -239,12 +239,12 @@
   .dbg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .dbg-head h1 { margin: 0; font: 700 16px/1.2 var(--display); }
 
-  /* Floating mobile & quick-access HUD */
+  /* Floating mobile & quick-access HUD (kept on top-left so 2007 top-right PlayerList/Leaderboard stays 100% clear) */
   .hud-bar {
-    position: absolute; right: max(10px, env(safe-area-inset-right, 0px));
+    position: absolute; left: max(10px, env(safe-area-inset-left, 0px));
     top: max(30px, calc(env(safe-area-inset-top, 0px) + 26px));
-    z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end;
-    max-width: calc(100% - 20px); pointer-events: none;
+    z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-start;
+    max-width: calc(100% - 170px); pointer-events: none;
   }
   .stage:not(.live) .hud-bar { display: none; }
   .hud-btn {
@@ -269,6 +269,58 @@
   .mobile-badge {
     font-size: 12.5px; color: #b9e6cb; background: rgba(46,160,67,.16);
     border: 1px solid rgba(46,160,67,.42); border-radius: 6px; padding: 7px 10px;
+  }
+  .invite-badge {
+    font-size: 12.5px; color: #cbe8ff; background: rgba(78,165,234,.18);
+    border: 1px solid rgba(78,165,234,.5); border-radius: 6px; padding: 8px 10px;
+  }
+  .hud-btn.mp-live {
+    background: #1b7a3a; border-color: #5fd37a; color: #ffffff;
+  }
+  .mp-card { width: min(540px, 100%); }
+  .mp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 560px) { .mp-grid { grid-template-columns: 1fr; } }
+  .mp-box {
+    display: grid; gap: 8px; padding: 12px; border-radius: 8px;
+    background: rgba(20,27,35,.78); border: 1px solid rgba(255,255,255,.14);
+    align-content: start;
+  }
+  .mp-box h3 { margin: 0; font: 700 14px var(--display); color: var(--stage-fg); }
+  .mp-box p { font-size: 12px; color: #9fb0bf; }
+  .room-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 6px 14px; border-radius: 6px; background: #0c1219;
+    border: 1px solid rgba(95,176,240,.55); color: #7dc4f8;
+    font: 700 20px/1.2 var(--mono); letter-spacing: .16em; user-select: all;
+  }
+  .peer-list { display: grid; gap: 5px; max-height: 150px; overflow: auto; }
+  .peer-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 8px; border-radius: 6px; background: rgba(12,17,23,.7);
+    border: 1px solid rgba(255,255,255,.1); font: 12px var(--mono); color: var(--stage-fg);
+  }
+  .peer-dot { width: 7px; height: 7px; border-radius: 50%; background: #5fd37a; display: inline-block; margin-right: 6px; }
+  .peer-dot.wait { background: #e5b445; }
+  .mp-token {
+    width: 100%; min-height: 54px; resize: vertical; background: #141b23; color: var(--stage-fg);
+    border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 6px 8px; font: 11px/1.4 var(--mono);
+  }
+  .chat-bar {
+    position: absolute; left: 50%; bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 14px));
+    transform: translateX(-50%); z-index: 5; width: min(520px, calc(100% - 24px));
+    display: flex; gap: 6px; align-items: center; padding: 7px 9px;
+    background: rgba(12,17,23,.92); border: 1px solid rgba(255,255,255,.24); border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.5);
+  }
+  .stage.is-touch .chat-bar { bottom: auto; top: max(68px, calc(env(safe-area-inset-top, 0px) + 62px)); }
+  .chat-tag { font: 600 11px var(--mono); color: #7dc4f8; text-transform: uppercase; letter-spacing: .06em; padding: 0 4px; }
+  .chat-bar input {
+    flex: 1 1 140px; min-width: 0; background: #141b23; color: var(--stage-fg);
+    border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 6px 9px; font: 13px var(--body);
+  }
+  @media (max-width: 640px), (pointer: coarse) {
+    .chat-bar input, .mp-token { font-size: 16px; }
   }
 
   /* On-screen multi-touch controls (thumbstick + action cluster) */
@@ -347,6 +399,7 @@
  for making this possible!</p>
 
               <div class="mobile-badge" id="mobileBadge" hidden>Mobile device detected — on-screen joystick enabled &amp; tap-to-move disabled.</div>
+              <div class="invite-badge" id="joinInviteBadge" hidden></div>
 
               <div class="meter" id="meterEngine"><span>Engine <b id="engineLabel">waiting</b></span><div class="bar"><i></i></div></div>
               <div class="meter" id="meterContent"><span>Placeholder content <b id="contentLabel">waiting</b></span><div class="bar"><i></i></div></div>
@@ -418,11 +471,94 @@
     </div>
   </div>
 
+  <div class="boot" id="mpModal" hidden aria-label="Peer-to-Peer Multiplayer">
+    <div class="boot-card mp-card">
+      <div class="mp-head">
+        <h2>Peer-to-Peer Multiplayer</h2>
+        <button class="btn" type="button" id="mpCloseBtn">Close</button>
+      </div>
+      <p>Authentic 2007 RakNet 3.0 replication &amp; physics over WebRTC DataChannels. One browser hosts a 30 Hz headless server worker; friends join directly with a 6-character room code or link.</p>
+
+      <label for="mpPlayerName">Your 2007 player name
+        <input type="text" id="mpPlayerName" maxlength="20" placeholder="Builderman" spellcheck="false" autocomplete="off">
+      </label>
+
+      <div id="mpIdleSection" style="display:grid;gap:12px">
+        <div class="mp-grid">
+          <div class="mp-box">
+            <h3>Host a Room</h3>
+            <p id="mpHostWorldNote">Hosts the current scene or loaded .rbxl place in a dedicated background server worker.</p>
+            <label for="mpMaxPlayers">Max players
+              <select id="mpMaxPlayers">
+                <option value="4">4 players</option>
+                <option value="8">8 players</option>
+                <option value="12" selected>12 players</option>
+                <option value="16">16 players</option>
+              </select>
+            </label>
+            <button class="btn primary" type="button" id="mpHostBtn">Host P2P Room</button>
+          </div>
+
+          <div class="mp-box">
+            <h3>Join a Room</h3>
+            <p>Enter a friend's 6-character room code to connect peer-to-peer over WebRTC.</p>
+            <label for="mpJoinCode">Room code
+              <input type="text" id="mpJoinCode" maxlength="8" placeholder="RBX7K2" spellcheck="false" autocomplete="off" style="text-transform:uppercase;font-family:var(--mono);letter-spacing:.12em">
+            </label>
+            <button class="btn primary" type="button" id="mpJoinBtn">Join Room</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mpActiveSection" class="mp-box" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h3 id="mpRoleTitle">Hosting P2P Room</h3>
+          <span id="mpPlayerBadge" style="font:600 12px var(--mono);color:#5fd37a">1 online</span>
+        </div>
+        <div class="row">
+          <span class="room-badge" id="mpActiveCode">------</span>
+          <button class="btn" type="button" id="mpCopyCodeBtn">Copy Code</button>
+          <button class="btn" type="button" id="mpCopyLinkBtn">Copy Invite Link</button>
+        </div>
+        <p id="mpRelayStatus">Signaling: connecting…</p>
+        <div class="peer-list" id="mpPeerList"></div>
+        <div class="row">
+          <button class="btn" type="button" id="mpRespawnBtn">Respawn Character</button>
+          <button class="btn" type="button" id="mpLeaveBtn" style="border-color:rgba(255,143,134,.5);color:#ffaba5">Leave Room</button>
+        </div>
+      </div>
+
+      <details class="sub-details" style="border-color:rgba(255,255,255,.14)">
+        <summary style="color:#b8c3ce">Manual Serverless Invite Token (offline / strict firewall fallback)</summary>
+        <p style="font-size:12px">Connect without any signaling relay by copying &amp; pasting a one-time WebRTC SDP token:</p>
+        <div class="row">
+          <button class="btn" type="button" id="mpGenOfferBtn">1. Joiner: Create Join Token</button>
+        </div>
+        <textarea class="mp-token" id="mpManualBox" placeholder="Paste a friend's Join Token (if hosting) or Host Reply Token (if joining)…" spellcheck="false"></textarea>
+        <div class="row">
+          <button class="btn" type="button" id="mpAcceptOfferBtn">2. Host: Accept &amp; Copy Reply</button>
+          <button class="btn" type="button" id="mpCompleteAnswerBtn">3. Joiner: Connect with Reply</button>
+        </div>
+      </details>
+
+      <span id="mpMsg" class="boot-error" hidden></span>
+    </div>
+  </div>
+
+  <form class="chat-bar" id="chatForm" hidden aria-label="In-game chat">
+    <span class="chat-tag">Chat</span>
+    <input type="text" id="chatInput" maxlength="160" placeholder="Say something… (Enter to send, Esc to cancel)" autocomplete="off" spellcheck="false">
+    <button class="btn primary" type="submit">Send</button>
+    <button class="btn" type="button" id="chatCancelBtn" title="Cancel (Esc)">×</button>
+  </form>
+
   <aside class="float palette" id="palette" hidden aria-label="Tools"></aside>
   <aside class="float insert" id="insertPanel" hidden aria-label="Insert"></aside>
 
   <div class="hud-bar" id="hudBar" aria-label="Quick controls">
     <span class="hud-fps" id="hudFps" aria-hidden="true">– fps</span>
+    <button class="hud-btn" type="button" id="hudMpBtn" aria-pressed="false" title="Host or join Peer-to-Peer multiplayer">Multiplayer</button>
+    <button class="hud-btn" type="button" id="hudChatBtn" title="Open chat (/ key)">Chat</button>
     <button class="hud-btn" type="button" id="hudSoloBtn" title="Spawn Play Solo character">Play Solo</button>
     <button class="hud-btn" type="button" id="hudSoundBtn" aria-pressed="true" title="Mute or unmute sound">Sound</button>
     <button class="hud-btn" type="button" id="hudToolsBtn" aria-pressed="false" title="Toggle studio tools">Tools</button>
@@ -564,11 +700,13 @@ print("dropped 5 bricks")</textarea>
           <ul>
             <li><kbd>Right mouse</kbd> drag to turn the camera, wheel to zoom.</li>
             <li>Left click uses tools and the engine menu.</li>
-            <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, and <kbd>Space</kbd> move and jump once Play Solo is running.</li>
+            <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, and <kbd>Space</kbd> move and jump once Play Solo or Multiplayer is running.</li>
+            <li>Press <kbd>/</kbd> (or tap <b>Chat</b>) to talk in the classic 2007 top-left chat HUD.</li>
+            <li>Click <b>Multiplayer</b> in the top HUD to host a P2P room or join a friend's 6-character room code.</li>
             <li>On phones &amp; tablets: use the left thumbstick to walk, <b>Jump</b> / <b>Use</b> on the right, drag the view to turn the camera, pinch with two fingers (or <b>−</b> / <b>+</b>) to zoom, tap to click, and tap <b>Menu</b> for places, Lua, and content packs.</li>
           </ul>
           <h3>What this is</h3>
-          <p>The OpenRBX engine (a 2007 Roblox reconstruction) built for the browser: physics, Lua and the renderer are the real code, running offline in a single thread. There is no networking, sound or multiplayer.</p>
+          <p>The OpenRBX engine (a 2007 Roblox reconstruction) built for WebAssembly: physics, Lua 5.1, WebAudio FMOD sound, the OSMesa software renderer, and RakNet 3.0 multiplayer are the real 2007 code. Peer-to-peer multiplayer runs a headless 30 Hz <code>NetworkServer</code> inside a Web Worker on the host's browser and tunnels RakNet UDP datagrams directly between browsers over WebRTC DataChannels.</p>
           <h3>License and content</h3>
           <p>OpenRBX is licensed under the GNU GPL v3, not released into the public domain. Its source is at <a href="https://github.com/OpenRBX-org/OpenRBX" target="_blank" rel="noopener">github.com/OpenRBX-org/OpenRBX</a>. The original game art is not part of it, so this page uses flat placeholder textures plus the BSD-licensed font and sky from G3D. Bring your own content folder for the original look.</p>
         </div>
@@ -582,12 +720,13 @@ print("dropped 5 bricks")</textarea>
 
 <script src="scenes.js"></script>
 <script src="github-sources.js"></script>
+<script src="p2p.js"></script>
 <script>
 (function () {
   "use strict";
 
   var $ = function (id) { return document.getElementById(id); };
-  var ENGINE_WASM_BYTES = 5209993;       // used for the progress bar when the server sends no length
+  var ENGINE_WASM_BYTES = 5218451;       // used for the progress bar when the server sends no length
   var ALLOWED_EXT = /\.(png|jpe?g|bmp|tga|dds|gif|fnt|xml|rbxm|rbxl|mesh|lua|txt|wav|mp3|ogg|flac|m4a)$/i;
   var PLACE_EXT = /\.(rbxlx?|rbxmx?|xml)$/i;
   var MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -599,8 +738,22 @@ print("dropped 5 bricks")</textarea>
 
   var S = window.OPENRBX_SCENES;
   var G = window.OPENRBX_GITHUB;
+  var P2P = window.OPENRBX_P2P;
   var M = null;                          // the Emscripten module
   var api = {};
+  var p2p = null;
+  var activePlace = null;                // {name, bytes} when a .rbxl/.xml place is open
+  var initialJoinCode = "";
+  try {
+    var qJoin = new URLSearchParams(location.search).get("join");
+    if (qJoin) initialJoinCode = qJoin.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  } catch (e) {}
+  if (initialJoinCode) {
+    $("joinInviteBadge").hidden = false;
+    $("joinInviteBadge").textContent = "Multiplayer invite detected — click Start to join Room " + initialJoinCode + " automatically.";
+    $("start").textContent = "Start & Join " + initialJoinCode;
+    $("mpJoinCode").value = initialJoinCode;
+  }
   var W = 480, H = 300;
   var targetTall = 300;
   var activeTall = 300;
@@ -1140,12 +1293,17 @@ print("dropped 5 bricks")</textarea>
     }).then(function (mod) {
       M = mod;
       api.init = M.cwrap("rbx_init", "number", ["number", "number", "string"]);
+      api.reset = M._rbx_reset ? M.cwrap("rbx_reset", "number", []) : null;
       api.resize = M._rbx_resize ? M.cwrap("rbx_resize", "number", ["number", "number"]) : null;
       api.setQuality = M._rbx_set_quality ? M.cwrap("rbx_set_quality", null, ["number"]) : null;
       api.setMobileMode = M._rbx_set_mobile_mode ? M.cwrap("rbx_set_mobile_mode", null, ["number"]) : null;
       api.setVolume = M._rbx_set_volume ? M.cwrap("rbx_set_volume", null, ["number"]) : null;
       api.perf = M._rbx_perf ? M.cwrap("rbx_perf", "number", ["number"]) : null;
       api.frame = M.cwrap("rbx_frame", "number", []);
+      api.setIp = M._rbx_net_set_ip ? M.cwrap("rbx_net_set_ip", null, ["string"]) : null;
+      api.poll = M._rbx_net_poll ? M.cwrap("rbx_net_poll", null, []) : null;
+      api.chat = M._rbx_chat ? M.cwrap("rbx_chat", "number", ["string"]) : null;
+      api.playerCount = M._rbx_get_player_count ? M.cwrap("rbx_get_player_count", "number", []) : null;
       api.lua = M.cwrap("rbx_run_lua", "number", ["string", "string"]);
       api.place = M.cwrap("rbx_load_place", "number", ["string"]);
       api.setRunning = M.cwrap("rbx_set_running", "number", ["number"]);
@@ -1194,8 +1352,16 @@ print("dropped 5 bricks")</textarea>
       if (isCoarseTouch) setTouchControls(true);
       setStatus("Running", "live");
       canvas.focus();
-      showToast(isCoarseTouch ? "Drag to look, pinch to zoom, tap Menu for places & content" : "Press ` or click Menu for the debug tools", 6000);
       requestAnimationFrame(tick);
+
+      if (initialJoinCode && p2p) {
+        var autoCode = initialJoinCode;
+        initialJoinCode = "";
+        setMpModal(true);
+        startJoinFlow(autoCode);
+      } else {
+        showToast(isCoarseTouch ? "Drag to look, pinch to zoom, tap Multiplayer or Menu" : "Press / to chat, ` for debug tools, or click Multiplayer", 6000);
+      }
     }).catch(function (err) {
       console.error(err);
       var el = $("bootMsg");
@@ -1215,23 +1381,55 @@ print("dropped 5 bricks")</textarea>
   sceneSel.value = currentScene;
   $("sceneNote").textContent = S.scenes[currentScene].blurb;
 
+  function mpMode() {
+    return p2p ? p2p.getState().mode : "none";
+  }
+
   function loadScene(key, first) {
+    if (mpMode() === "client") {
+      showToast("Only the room Host can switch scenes during multiplayer.", 3000);
+      return;
+    }
     currentScene = key;
+    activePlace = null;
     sceneSel.value = key;
     $("sceneNote").textContent = S.scenes[key].blurb;
+    if (mpMode() === "host") {
+      p2p.serverSwapScene(key, S.scenes[key].title);
+      log("Swapped hosted server scene to " + S.scenes[key].title + ".", "sys");
+      return;
+    }
     var rc = api.lua(S.scenes[key].lua, "scene:" + key);
     if (rc !== 0 && !first) log("Scene script reported an error.", "error");
   }
   sceneSel.onchange = function () { loadScene(sceneSel.value); };
   $("resetBtn").onclick = function () { loadScene(currentScene); };
-  $("fireBtn").onclick = function () { api.lua(S.fireBall, "fire"); $("view").focus(); };
+  $("fireBtn").onclick = function () {
+    if (mpMode() === "host") { p2p.serverFireBall(); $("view").focus(); return; }
+    if (mpMode() === "client") { showToast("Only the Host can fire server cannonballs.", 2500); $("view").focus(); return; }
+    api.lua(S.fireBall, "fire");
+    $("view").focus();
+  };
 
   /* ---------- controls ---------- */
   function setRunLabel() {
+    if (mpMode() !== "none") {
+      $("runBtn").textContent = "Live P2P";
+      setStatus(mpMode() === "host" ? "Hosting P2P" : "Connected P2P", "live");
+      return;
+    }
     $("runBtn").textContent = running ? "Pause" : "Run";
     setStatus(running ? "Running" : "Paused", running ? "live" : "busy");
   }
-  $("runBtn").onclick = function () { running = !running; api.setRunning(running ? 1 : 0); setRunLabel(); };
+  $("runBtn").onclick = function () {
+    if (mpMode() !== "none") {
+      showToast("Simulation stays live during Peer-to-Peer multiplayer.", 2600);
+      return;
+    }
+    running = !running;
+    api.setRunning(running ? 1 : 0);
+    setRunLabel();
+  };
 
   var guiOn = true;
   $("uiBtn").onclick = function () { guiOn = !guiOn; api.showGui(guiOn ? 1 : 0); this.setAttribute("aria-pressed", String(guiOn)); };
@@ -1285,6 +1483,11 @@ print("dropped 5 bricks")</textarea>
 
   function runLua() {
     var src = $("lua").value;
+    if (mpMode() === "host") {
+      log("> running server script (" + src.split("\n").length + " lines)", "sys");
+      p2p.runServerLua(src, "host-console");
+      return;
+    }
     log("> running script (" + src.split("\n").length + " lines)", "sys");
     api.lua(src, "console");
   }
@@ -1312,6 +1515,12 @@ print("dropped 5 bricks")</textarea>
       setPlaceMsg("start the engine first before opening a place.", "error");
       return;
     }
+    if (mpMode() === "client") {
+      var clientErr = "leave the multiplayer room first before opening a local place.";
+      setPlaceMsg(clientErr, "error");
+      showToast("Leave the P2P room first to open a local place.", 3000);
+      return;
+    }
     if (bytes.length > MAX_PLACE_BYTES) {
       var sizeErr = name + " exceeds the 64 mb limit.";
       setPlaceMsg(sizeErr, "error");
@@ -1322,6 +1531,15 @@ print("dropped 5 bricks")</textarea>
     if (!check.ok) {
       setPlaceMsg(check.reason, "error");
       log("could not load " + name + ": " + check.reason, "error");
+      return;
+    }
+    activePlace = { name: name, bytes: new Uint8Array(bytes) };
+    if (mpMode() === "host") {
+      sceneSel.selectedIndex = -1;
+      $("sceneNote").textContent = name + " is hosted in P2P multiplayer.";
+      setPlaceMsg("reloading hosted P2P server with " + name + "…", "ok");
+      log("Reloading hosted P2P server with " + name + "…", "sys");
+      p2p.serverReloadPlace(name, activePlace.bytes);
       return;
     }
     M.FS.mkdirTree("/place");
@@ -1487,7 +1705,18 @@ print("dropped 5 bricks")</textarea>
     });
   }
 
+  function respawnMpCharacter() {
+    if (!M || mpMode() === "none") return;
+    api.lua("local nc = game:GetService('NetworkClient') local ch = nc:GetChildren() if ch and ch[1] then ch[1]:RequestCharacter() end", "mp-respawn");
+    showToast("Respawning character…", 1800);
+    $("view").focus();
+  }
+
   $("soloBtn").onclick = function () {
+    if (mpMode() !== "none") {
+      respawnMpCharacter();
+      return;
+    }
     var playSoloScript = "-- Services\nlocal Visit = game:service(\"Visit\")\nlocal Players = game:service(\"Players\")\nlocal RunService = game:service(\"RunService\")\n-- Create Player\nlocal player = game.Players.LocalPlayer\nif not player then\nplayer = game.Players:createLocalPlayer(0)\nend\nlocal function waitForChild(parent,childName)\nlocal child\nwhile true do\nchild = parent:findFirstChild(childName)\nif child then\nbreak\nelse\nparent.ChildAdded:wait()\nend\nend\nreturn child\nend\nlocal function onChanged(property)\nif property == \"Character\" then\nlocal humanoid = waitForChild(player.Character, \"Humanoid\")\nhumanoid.Died:connect(function ()\nwait(5)\nplayer:LoadCharacter()\nend)\nend\nend\nplayer.Changed:connect(onChanged)\nplayer:LoadCharacter()\n-- Start the game.\nRunService:run()";
     var rc = api.lua(playSoloScript, "play-solo");
     log(rc === 0 ? "Character spawned." : "Play Solo failed. See the messages above.", rc === 0 ? "sys" : "error");
@@ -2047,6 +2276,25 @@ print("dropped 5 bricks")</textarea>
       b.className = "btn"; b.type = "button"; b.textContent = it[0];
       b.onclick = function () {
         if (!M) return;
+        if (mpMode() === "client") {
+          showToast("Only the room Host can insert objects.", 2400);
+          $("view").focus();
+          return;
+        }
+        if (mpMode() === "host") {
+          var hostWho = (p2p.getState().playerName || "").replace(/["\\]/g, "");
+          var srvLua = 'local ws = game:GetService("Workspace")\n' +
+            'local ch = ws:FindFirstChild("' + hostWho + '")\n' +
+            'local t = ch and ch:FindFirstChild("Torso")\n' +
+            'local pos = t and (t.Position + t.CFrame.lookVector * 6 + Vector3.new(0, 4, 0)) or Vector3.new(0, 12, 16)\n' +
+            'local p = Instance.new("' + it[1] + '")\n' + 'p.Name = "' + it[0] + '"\n' +
+            (it[1] === "Part" ? 'p.Size = Vector3.new(' + it[2] + ')\n' + (it[3] ? 'p.Shape = "' + it[3] + '"\n' : '') + 'p.BrickColor = BrickColor.new("Bright red")\n' : '') +
+            (it[1] === "Model" ? '' : 'p.Position = pos\n') +
+            'p.Parent = ws';
+          p2p.runServerLua(srvLua, "server-insert");
+          $("view").focus();
+          return;
+        }
         var lua = 'local f = workspace.CurrentCamera.Focus\n' +
           'local p = Instance.new("' + it[1] + '")\n' + 'p.Name = "' + it[0] + '"\n' +
           (it[1] === "Part" ? 'p.Size = Vector3.new(' + it[2] + ')\n' + (it[3] ? 'p.Shape = "' + it[3] + '"\n' : '') + 'p.BrickColor = BrickColor.new("Bright red")\n' : '') +
@@ -2073,6 +2321,364 @@ print("dropped 5 bricks")</textarea>
   }
   $("exitYes").onclick = function () { location.reload(); };
   $("exitNo").onclick = function () { $("exitCard").hidden = true; if (M) $("view").focus(); };
+
+  /* ---------- Peer-to-Peer Multiplayer & Classic 2007 Chat ---------- */
+  var savedMpName = "";
+  try { savedMpName = localStorage.getItem("openrbx_mp_name") || ""; } catch (e) {}
+  if (!savedMpName && P2P) savedMpName = P2P.sanitizePlayerName("");
+  $("mpPlayerName").value = savedMpName;
+
+  function persistPlayerName() {
+    var nm = P2P ? P2P.sanitizePlayerName($("mpPlayerName").value) : $("mpPlayerName").value.trim();
+    $("mpPlayerName").value = nm;
+    try { localStorage.setItem("openrbx_mp_name", nm); } catch (e) {}
+    if (p2p) p2p.setPlayerName(nm);
+    return nm;
+  }
+  $("mpPlayerName").addEventListener("change", persistPlayerName);
+
+  function setMpMsg(text, isOk) {
+    var el = $("mpMsg");
+    if (!text) { el.hidden = true; return; }
+    el.hidden = false;
+    el.style.color = isOk ? "#8ce99a" : "#ffaba5";
+    el.textContent = text;
+  }
+
+  function setMpModal(open) {
+    $("mpModal").hidden = !open;
+    $("hudMpBtn").setAttribute("aria-pressed", String(open));
+    if (open) {
+      releaseAllHeldKeys();
+      var wDesc = activePlace ? activePlace.name : (S.scenes[currentScene] ? S.scenes[currentScene].title : currentScene);
+      $("mpHostWorldNote").textContent = "Hosts \"" + wDesc + "\" in a dedicated 30 Hz background server worker.";
+    } else if (M) {
+      $("view").focus();
+    }
+  }
+  $("hudMpBtn").onclick = function () { setMpModal($("mpModal").hidden); };
+  $("mpCloseBtn").onclick = function () { setMpModal(false); };
+
+  function collectContentFilesForWorker() {
+    var out = [];
+    placeholder.forEach(function (f) { out.push({ parts: f.path.split("/").filter(Boolean), bytes: f.bytes }); });
+    githubContent.forEach(function (f) { out.push({ parts: f.parts, bytes: f.bytes }); });
+    var picked = pickedFromInputs();
+    return picked.files.reduce(function (chain, item) {
+      return chain.then(function () {
+        return item.file.arrayBuffer().then(function (buf) {
+          out.push({ parts: item.parts, bytes: new Uint8Array(buf) });
+        });
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+
+  function restoreSingleplayerAfterLeave(toastMsg) {
+    if (!M) return;
+    if (api.reset) api.reset();
+    if (api.setQuality) api.setQuality(Number($("liveQuality").value));
+    if (api.setMobileMode) api.setMobileMode(touchControlsOn ? 1 : 0);
+    applyAudioSettings();
+    if (activePlace) {
+      M.FS.mkdirTree("/place");
+      var p = "/place/" + activePlace.name.replace(/[^\w.\-]/g, "_");
+      M.FS.writeFile(p, activePlace.bytes);
+      api.place(p);
+      sceneSel.selectedIndex = -1;
+      $("sceneNote").textContent = activePlace.name + " is loaded.";
+    } else {
+      api.lua(S.scenes[currentScene].lua, "scene:" + currentScene);
+      sceneSel.value = currentScene;
+      $("sceneNote").textContent = S.scenes[currentScene].blurb;
+    }
+    running = true;
+    api.setRunning(1);
+    setRunLabel();
+    if (toastMsg) showToast(toastMsg, 3500);
+  }
+
+  function renderMpState(st) {
+    var active = st.mode === "host" || (st.mode === "client" && st.phase === "connected");
+    $("mpIdleSection").hidden = active;
+    $("mpActiveSection").hidden = !active;
+    $("mpPlayerName").disabled = active || st.phase === "starting" || st.phase === "connecting";
+    $("mpHostBtn").disabled = st.phase === "starting" || st.phase === "connecting";
+    $("mpJoinBtn").disabled = st.phase === "starting" || st.phase === "connecting";
+
+    var hudBtn = $("hudMpBtn");
+    var soloHudBtn = $("hudSoloBtn");
+    if (active) {
+      var cnt = Math.max(1, st.playerCount || 1);
+      hudBtn.classList.add("mp-live");
+      hudBtn.textContent = st.mode === "host"
+        ? ("Host · " + st.roomCode + " (" + cnt + ")")
+        : ("P2P · " + st.roomCode + " (" + cnt + ")");
+      soloHudBtn.textContent = "Respawn";
+      $("soloBtn").textContent = "Respawn";
+      $("mpRoleTitle").textContent = st.mode === "host"
+        ? ("Hosting · " + (st.worldName || "Server"))
+        : ("Connected · " + (st.worldName || "Server"));
+      $("mpPlayerBadge").textContent = cnt + " player" + (cnt === 1 ? "" : "s") + " online";
+      $("mpActiveCode").textContent = st.roomCode || "MANUAL";
+      var relayParts = [];
+      if (st.localBusReady) relayParts.push("same-device instant");
+      relayParts.push(st.brokersReady + "/" + st.brokersTotal + " public WebRTC relays ready");
+      $("mpRelayStatus").textContent = "Signaling: " + relayParts.join(" · ");
+
+      var listEl = $("mpPeerList");
+      listEl.textContent = "";
+      var selfRow = document.createElement("div");
+      selfRow.className = "peer-row";
+      var selfLeft = document.createElement("span");
+      var selfDot = document.createElement("span"); selfDot.className = "peer-dot";
+      selfLeft.appendChild(selfDot);
+      selfLeft.appendChild(document.createTextNode(st.playerName + " (you)"));
+      var selfRight = document.createElement("span");
+      selfRight.style.color = "#9fb0bf";
+      selfRight.textContent = st.localIp || (st.mode === "host" ? "10.0.0.2" : "");
+      selfRow.appendChild(selfLeft); selfRow.appendChild(selfRight);
+      listEl.appendChild(selfRow);
+
+      (st.peers || []).forEach(function (p) {
+        var r = document.createElement("div");
+        r.className = "peer-row";
+        var l = document.createElement("span");
+        var d = document.createElement("span");
+        d.className = "peer-dot" + (p.state === "connected" ? "" : " wait");
+        l.appendChild(d);
+        l.appendChild(document.createTextNode(p.name));
+        var rt = document.createElement("span");
+        rt.style.color = "#9fb0bf";
+        rt.textContent = p.ip + (p.rttMs !== null ? (" · " + p.rttMs + " ms") : (" · " + p.state));
+        r.appendChild(l); r.appendChild(rt);
+        listEl.appendChild(r);
+      });
+    } else {
+      hudBtn.classList.remove("mp-live");
+      hudBtn.textContent = (st.phase === "starting" || st.phase === "connecting") ? "P2P…" : "Multiplayer";
+      soloHudBtn.textContent = "Play Solo";
+      $("soloBtn").textContent = "Play Solo";
+    }
+
+    if (st.error) setMpMsg(st.error, false);
+    setRunLabel();
+  }
+
+  if (P2P) {
+    p2p = P2P.createController({
+      initialName: savedMpName,
+      getModule: function () { return M; },
+      getApi: function () { return api; },
+      getWasmBytes: function () { return wasmBytes; },
+      collectContentFiles: collectContentFilesForWorker,
+      getWorldDescriptor: function () {
+        if (activePlace) {
+          return {
+            label: activePlace.name,
+            placeName: activePlace.name,
+            placeBytes: activePlace.bytes,
+            sceneKey: currentScene
+          };
+        }
+        return {
+          label: S.scenes[currentScene] ? S.scenes[currentScene].title : currentScene,
+          sceneKey: currentScene,
+          placeName: "",
+          placeBytes: null
+        };
+      },
+      onStateChange: renderMpState,
+      onLog: function (text, cls) { log(text, cls || "info"); },
+      onChat: function (sender, message) {
+        log("[Chat] " + sender + ": " + message, "sys");
+      },
+      onDisconnectedFromHost: function (reason) {
+        restoreSingleplayerAfterLeave(reason || "Disconnected from P2P room.");
+      }
+    });
+  }
+
+  $("mpHostBtn").onclick = function () {
+    if (!M || !p2p) return;
+    unlockAudio();
+    var nm = persistPlayerName();
+    setMpMsg("Starting dedicated 2007 NetworkServer worker…", true);
+    p2p.hostRoom({
+      playerName: nm,
+      maxPlayers: Number($("mpMaxPlayers").value) || 12
+    }).then(function (st) {
+      setMpMsg("Room " + st.roomCode + " is live! Share the code or invite link with friends.", true);
+      if (isCoarseTouch && !touchUserOverride) setTouchControls(true, false);
+    }).catch(function (err) {
+      setMpMsg(String(err && err.message || err), false);
+    });
+  };
+
+  function startJoinFlow(codeOverride) {
+    if (!M || !p2p) return;
+    unlockAudio();
+    var nm = persistPlayerName();
+    var code = String(codeOverride || $("mpJoinCode").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    $("mpJoinCode").value = code;
+    if (!code) {
+      setMpMsg("Enter a 6-character room code first.", false);
+      return;
+    }
+    setMpMsg("Connecting to room " + code + " over WebRTC…", true);
+    p2p.joinRoom({
+      roomCode: code,
+      playerName: nm
+    }).then(function () {
+      setMpMsg("", true);
+      setMpModal(false);
+      showToast("Joined P2P room " + code + "! Press / to chat.", 4000);
+      if (isCoarseTouch && !touchUserOverride) setTouchControls(true, false);
+    }).catch(function (err) {
+      setMpMsg(String(err && err.message || err), false);
+    });
+  }
+  $("mpJoinBtn").onclick = function () { startJoinFlow(); };
+  $("mpJoinCode").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); startJoinFlow(); }
+  });
+
+  $("mpLeaveBtn").onclick = function () {
+    if (!p2p) return;
+    p2p.disconnect();
+    setMpMsg("", false);
+    restoreSingleplayerAfterLeave("Left multiplayer room.");
+  };
+  $("mpRespawnBtn").onclick = function () {
+    setMpModal(false);
+    respawnMpCharacter();
+  };
+
+  function copyTextToClipboard(txt, okNotice) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        setMpMsg(okNotice, true);
+        showToast(okNotice, 2400);
+      }).catch(function () { setMpMsg("Code: " + txt, true); });
+    } else {
+      setMpMsg(txt, true);
+    }
+  }
+  $("mpCopyCodeBtn").onclick = function () {
+    if (!p2p) return;
+    var c = p2p.getState().roomCode;
+    if (c) copyTextToClipboard(c, "Copied room code " + c + "!");
+  };
+  $("mpCopyLinkBtn").onclick = function () {
+    if (!p2p) return;
+    var c = p2p.getState().roomCode;
+    if (!c) return;
+    var u = new URL(location.href);
+    u.searchParams.set("join", c);
+    copyTextToClipboard(u.toString(), "Copied invite link for room " + c + "!");
+  };
+
+  // Manual serverless SDP token handlers
+  $("mpGenOfferBtn").onclick = function () {
+    if (!M || !p2p) return;
+    var nm = persistPlayerName();
+    setMpMsg("Gathering ICE candidates for Join Token…", true);
+    p2p.createManualJoinOffer(nm).then(function (tok) {
+      $("mpManualBox").value = tok;
+      copyTextToClipboard(tok, "Join Token generated & copied! Send it to the Host, then paste their Reply Token.");
+    }).catch(function (err) { setMpMsg(String(err && err.message || err), false); });
+  };
+  $("mpAcceptOfferBtn").onclick = function () {
+    if (!M || !p2p) return;
+    var raw = $("mpManualBox").value.trim();
+    if (!raw) { setMpMsg("Paste your friend's Join Token into the box first.", false); return; }
+    setMpMsg("Accepting Join Token & gathering Reply…", true);
+    p2p.acceptManualJoinOffer(raw).then(function (replyTok) {
+      $("mpManualBox").value = replyTok;
+      copyTextToClipboard(replyTok, "Host Reply Token copied! Send it back to your friend.");
+    }).catch(function (err) { setMpMsg(String(err && err.message || err), false); });
+  };
+  $("mpCompleteAnswerBtn").onclick = function () {
+    if (!M || !p2p) return;
+    var raw = $("mpManualBox").value.trim();
+    if (!raw) { setMpMsg("Paste the Host Reply Token into the box first.", false); return; }
+    p2p.completeManualJoinAnswer(raw).then(function () {
+      $("mpManualBox").value = "";
+      setMpMsg("Connecting P2P DataChannel…", true);
+      setTimeout(function () {
+        if (p2p.getState().phase === "connected") setMpModal(false);
+      }, 600);
+    }).catch(function (err) { setMpMsg(String(err && err.message || err), false); });
+  };
+
+  /* ---------- Classic 2007 '/' Chat Bar ---------- */
+  var chatFormEl = $("chatForm"), chatInputEl = $("chatInput");
+  function openChatBar() {
+    if (!M) return;
+    releaseAllHeldKeys();
+    chatFormEl.hidden = false;
+    chatInputEl.focus();
+  }
+  function closeChatBar() {
+    chatFormEl.hidden = true;
+    chatInputEl.value = "";
+    if (M) $("view").focus();
+  }
+  $("hudChatBtn").onclick = function () {
+    if (chatFormEl.hidden) openChatBar();
+    else closeChatBar();
+  };
+  $("chatCancelBtn").onclick = closeChatBar;
+
+  function submitChatMessage() {
+    var msg = chatInputEl.value.trim();
+    if (msg && M && api.chat) {
+      if (mpMode() === "none") {
+        // Ensure a LocalPlayer exists in singleplayer so ChatOutput HUD renders the line in 2007 style!
+        var nm = persistPlayerName().replace(/["\\]/g, "");
+        api.lua("local pl = game:GetService('Players') if not pl.LocalPlayer then local lp = pl:CreateLocalPlayer(0) lp.Name = \"" + nm + "\" lp:SetSuperSafeChat(false) end", "sp-chat-init");
+      }
+      api.chat(msg);
+    }
+    closeChatBar();
+  }
+
+  chatFormEl.addEventListener("submit", function (e) {
+    e.preventDefault();
+    submitChatMessage();
+  });
+  chatInputEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      submitChatMessage();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeChatBar();
+    } else {
+      e.stopPropagation();
+    }
+  });
+
+  window.addEventListener("keydown", function (e) {
+    if (!M || !$("boot").hidden || !$("mpModal").hidden) return;
+    var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      openChatBar();
+    }
+  }, true);
+
+  // Keep RakNet ACKs/pings alive when a multiplayer tab is in the background without wasting CPU on 3D rendering.
+  setInterval(function () {
+    if (!M || !p2p) return;
+    if (mpMode() !== "none") {
+      if (document.hidden && api.poll) api.poll();
+      p2p.tickClientStats();
+    }
+  }, 250);
 
   /* ---------- frame loop ---------- */
   var frames = 0, msSum = 0, lastStat = performance.now(), failures = 0;
