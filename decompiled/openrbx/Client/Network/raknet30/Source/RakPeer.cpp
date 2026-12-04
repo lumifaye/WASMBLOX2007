@@ -61,6 +61,53 @@
 #pragma warning( push )
 #endif
 
+#ifdef __EMSCRIPTEN__
+#include <algorithm>
+#include <vector>
+
+extern "C" void rbx_wasm_net_close_socket(int s);
+
+namespace {
+std::vector<RakPeer*> g_wasmActivePeers;
+bool g_inWasmPump = false;
+
+void wasmRegisterPeer(RakPeer* peer)
+{
+	if (std::find(g_wasmActivePeers.begin(), g_wasmActivePeers.end(), peer) == g_wasmActivePeers.end()) {
+		g_wasmActivePeers.push_back(peer);
+	}
+}
+
+void wasmUnregisterPeer(RakPeer* peer)
+{
+	auto it = std::find(g_wasmActivePeers.begin(), g_wasmActivePeers.end(), peer);
+	if (it != g_wasmActivePeers.end()) {
+		g_wasmActivePeers.erase(it);
+	}
+}
+} // namespace
+
+extern "C" void rbx_wasm_net_pump_all()
+{
+	struct WasmPeerAccessor : RakPeer
+	{
+		static void pump(RakPeer* peer) { (peer->*&WasmPeerAccessor::RunUpdateCycle)(); }
+	};
+	if (g_inWasmPump) {
+		return;
+	}
+	g_inWasmPump = true;
+	const std::vector<RakPeer*> snapshot = g_wasmActivePeers;
+	for (RakPeer* p : snapshot) {
+		if (p && p->IsActive()) {
+			WasmPeerAccessor::pump(p);
+		}
+	}
+	g_inWasmPump = false;
+}
+#endif
+
+
 #ifdef _WIN32
 unsigned __stdcall UpdateNetworkLoop( LPVOID arguments );
 #else
@@ -384,6 +431,10 @@ bool RakPeer::Startup( unsigned short maxConnections, int _threadSleepTimer, Soc
 
 			}
 
+#elif defined(__EMSCRIPTEN__)
+			isMainLoopThreadActive = true;
+			processPacketsThreadHandle = 0;
+			wasmRegisterPeer(this);
 #else
 			pthread_attr_t attr;
 			pthread_attr_init( &attr );
@@ -411,8 +462,10 @@ bool RakPeer::Startup( unsigned short maxConnections, int _threadSleepTimer, Soc
 
 			// Wait for the threads to activate.  When they are active they will set these variables to true
 
+#ifndef __EMSCRIPTEN__
 			while (  /*isRecvfromThreadActive==false || */isMainLoopThreadActive == false )
 				RakSleep(10);
+#endif
 
 		}
 	}
@@ -668,6 +721,44 @@ void RakPeer::Shutdown( unsigned int blockDuration, unsigned char orderingChanne
 	//unsigned short systemListSize = remoteSystemListSize; // This is done for threading reasons
 	unsigned short systemListSize = maximumNumberOfPeers;
 
+#ifdef __EMSCRIPTEN__
+	wasmUnregisterPeer(this);
+	if ( blockDuration > 0 )
+	{
+		if (!g_inWasmPump) {
+			g_inWasmPump = true;
+			RunUpdateCycle();
+			g_inWasmPump = false;
+		}
+		for ( i = 0; i < systemListSize; i++ )
+		{
+			if (remoteSystemList[i].isActive && remoteSystemList[i].connectMode == RemoteSystemStruct::CONNECTED)
+				NotifyAndFlagForShutdown(remoteSystemList[i].systemAddress, true, orderingChannel);
+		}
+		RakNetTimeNS flushTimeNS = RakNet::GetTimeNS() + (RakNetTimeNS)5000000;
+		for ( i = 0; i < systemListSize; i++ )
+		{
+			if (remoteSystemList[i].isActive) {
+				remoteSystemList[i].reliabilityLayer.Update(
+					connectionSockets[remoteSystemList[i].connectionSocketIndex],
+					remoteSystemList[i].systemAddress,
+					remoteSystemList[i].MTUSize,
+					flushTimeNS,
+					maxOutgoingBPS,
+					messageHandlerList
+				);
+			}
+		}
+	}
+
+	for (i=0; i < messageHandlerList.Size(); i++)
+	{
+		messageHandlerList[i]->OnShutdown(this);
+	}
+
+	endThreads = true;
+	isMainLoopThreadActive = false;
+#else
 	if ( blockDuration > 0 )
 	{
 		for ( i = 0; i < systemListSize; i++ )
@@ -715,6 +806,7 @@ void RakPeer::Shutdown( unsigned int blockDuration, unsigned char orderingChanne
 		endThreads = true;
 		RakSleep(15);
 	}
+#endif
 
 	// remoteSystemList in Single thread
 	for ( i = 0; i < systemListSize; i++ )
@@ -764,7 +856,11 @@ void RakPeer::Shutdown( unsigned int blockDuration, unsigned char orderingChanne
 	blockOnRPCReply=false;
 
 	for (i=0; i<connectionSocketsLength; i++)
+#ifdef __EMSCRIPTEN__
+		rbx_wasm_net_close_socket(static_cast<int>(connectionSockets[i]));
+#else
 		closesocket(connectionSockets[i]);
+#endif
 	if (connectionSockets)
 		delete [] connectionSockets;
 	connectionSockets=0;
@@ -1041,6 +1137,14 @@ Packet* RakPeer::ReceiveIgnoreRPC( void )
 {
 	if ( !( IsActive() ) )
 		return 0;
+
+#ifdef __EMSCRIPTEN__
+	if (!g_inWasmPump) {
+		g_inWasmPump = true;
+		RunUpdateCycle();
+		g_inWasmPump = false;
+	}
+#endif
 
 	Packet *packet;
 	Packet **threadPacket;
