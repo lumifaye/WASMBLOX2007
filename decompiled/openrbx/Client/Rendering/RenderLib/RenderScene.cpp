@@ -45,13 +45,32 @@ void RenderScene::turnOnLights(G3D::RenderDevice* rd, bool allLights) const
 
 void RenderScene::sendDiffuseProxyMeshGeometry(G3D::RenderDevice* rd) const
 {
+	bool alphaTestOn = false;
+	rd->setAlphaTest(G3D::RenderDevice::ALPHA_ALWAYS_PASS, 0.0f);
+
 	for (int i = diffuseProxyArray.size() - 1; i >= 0; i--) {
 		RenderSurface* proxy = diffuseProxyArray[i];
+
+		G3D::TextureRef tex = proxy->material->baseTexture(rd);
+		const bool wantAlphaTest = (!tex.isNull() && !tex->opaque());
+		if (wantAlphaTest != alphaTestOn) {
+			alphaTestOn = wantAlphaTest;
+			if (alphaTestOn) {
+				rd->setAlphaTest(G3D::RenderDevice::ALPHA_GREATER, 0.1f);
+			}
+			else {
+				rd->setAlphaTest(G3D::RenderDevice::ALPHA_ALWAYS_PASS, 0.0f);
+			}
+		}
 
 		rd->setObjectToWorldMatrix(proxy->cframe);
 		rd->setPolygonOffset(proxy->polygonOffset);
 		proxy->material->configureRenderDevice(rd);
 		Mesh::sendGeometry(proxy->mesh, rd);
+	}
+
+	if (alphaTestOn) {
+		rd->setAlphaTest(G3D::RenderDevice::ALPHA_ALWAYS_PASS, 0.0f);
 	}
 }
 
@@ -390,16 +409,14 @@ void RenderScene::render(G3D::RenderDevice* rd, const G3D::GCamera& camera)
 
 	rd->setColorClearValue(colorClearValue);
 
-	rd->clear(sky.isNull() || !effectSettings.skyBox(), true, true);
-	if (sky.notNull() && effectSettings.skyBox()) {
-		sky->render(rd, skyParameters);
-	}
+	rd->clear(sky.isNull() || !effectSettings.skyBox(), true, effectSettings.stencilShadows());
 
 	computeProxyArrays(rd, camera);
 
 	rd->setShadeMode(G3D::RenderDevice::SHADE_SMOOTH);
 	rd->setDepthTest(G3D::RenderDevice::DEPTH_LEQUAL);
-	rd->setAlphaTest(G3D::RenderDevice::ALPHA_GREATER, 0.1);
+	rd->setAlphaTest(G3D::RenderDevice::ALPHA_ALWAYS_PASS, 0.0f);
+	rd->setDepthRange(0.0, 0.9999);
 
 	rd->pushState();
 
@@ -466,18 +483,30 @@ void RenderScene::render(G3D::RenderDevice* rd, const G3D::GCamera& camera)
 		renderStats.cpuShadow.tock();
 	}
 
-	rd->pushState();
-	Mesh::beginRender(rd, true, false);
-	reflectionPass(rd);
-	Mesh::endRender(rd);
-	rd->popState();
+	if (sky.notNull() && effectSettings.skyBox()) {
+		sky->render(rd, skyParameters);
+	}
 
-	rd->pushState();
-	turnOnLights(rd, true);
-	Mesh::beginRender(rd, true, false);
-	transparentPass(rd);
-	Mesh::endRender(rd);
-	rd->popState();
+	if (reflectProxyArray.size() > 0) {
+		rd->pushState();
+		Mesh::beginRender(rd, true, false);
+		reflectionPass(rd);
+		Mesh::endRender(rd);
+		rd->popState();
+	}
+
+	if (transparentProxyArray.size() > 0) {
+		rd->setAlphaTest(G3D::RenderDevice::ALPHA_GREATER, 0.1f);
+		rd->pushState();
+		turnOnLights(rd, true);
+		Mesh::beginRender(rd, true, false);
+		transparentPass(rd);
+		Mesh::endRender(rd);
+		rd->popState();
+		rd->setAlphaTest(G3D::RenderDevice::ALPHA_ALWAYS_PASS, 0.0f);
+	}
+
+	rd->setDepthRange(0.0, 1.0);
 
 	if (sky.notNull() && effectSettings.skyBox()) {
 		sky->renderLensFlare(rd, skyParameters);
