@@ -35,7 +35,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ccache
-          key: openrbx-wasm-ccache-${{ runner.os }}-${{ hashFiles('decompiled/CMakeLists.txt', 'decompiled/openrbx_wasm_bridge.cpp', 'decompiled/wasm_stubs.cpp') }}
+          key: openrbx-wasm-ccache-${{ runner.os }}-${{ hashFiles('decompiled/CMakeLists.txt', 'decompiled/openrbx_wasm_bridge.cpp', 'decompiled/wasm_stubs.cpp', 'decompiled/openrbx/Client/Network/raknet30/Source/SocketLayer.cpp', 'decompiled/openrbx/Client/Network/raknet30/Source/RakPeer.cpp') }}
           restore-keys: |
             openrbx-wasm-ccache-${{ runner.os }}-
 
@@ -120,6 +120,25 @@ jobs:
             }
             console.log("Rendered non-zero pixels:", nonZero, "/ 76800");
             if (nonZero < 50000) throw new Error("Unexpectedly blank frame: " + nonZero);
+
+            // Also smoke-test headless NetworkServer + virtual RakNet exports
+            const Srv = await createOpenRBX({ print: s => console.log("[srv]", s), printErr: s => console.error("[srv]", s) });
+            Srv.FS.mkdirTree("/content");
+            for (const item of entries) {
+              putFile(Srv.FS, "/content", item.path.split("/"), Buffer.from(item.data || item.b64 || item.bytes, "base64"));
+            }
+            Srv.ccall("rbx_net_set_ip", null, ["string"], ["10.0.0.1"]);
+            if (Srv.ccall("rbx_init_headless", "number", ["string"], ["/content"]) !== 0) {
+              throw new Error("rbx_init_headless failed");
+            }
+            if (Srv.ccall("rbx_run_lua", "number", ["string", "string"], [
+              'local ns = game:GetService("NetworkServer"); ns:Start(53640, 0); game:GetService("RunService"):Run()',
+              "ci-p2p-server"
+            ]) !== 0) {
+              throw new Error("NetworkServer start failed");
+            }
+            Srv.ccall("rbx_step_headless", "number", ["number"], [18]);
+            console.log("Headless NetworkServer smoke check passed.");
           })().catch(err => {
             console.error(err);
             process.exit(1);
@@ -137,12 +156,12 @@ jobs:
       - name: prepare static site from compiled build
         run: |
           mkdir -p _site
-          cp index.html scenes.js .nojekyll _site/
+          cp index.html scenes.js p2p.js p2p-worker.js .nojekyll _site/
           cp /tmp/openrbx-wasm-build/openrbx.js /tmp/openrbx-wasm-build/openrbx.wasm _site/
           if [ -f github-sources.js ]; then cp github-sources.js _site/; fi
           cp -r content _site/content
           if [ -d maps ]; then cp -r maps _site/maps; fi
-          ls -lh _site/openrbx.js _site/openrbx.wasm
+          ls -lh _site/openrbx.js _site/openrbx.wasm _site/p2p.js _site/p2p-worker.js
 
       - name: upload pages artifact
         uses: actions/upload-pages-artifact@v5
