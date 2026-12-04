@@ -12,9 +12,9 @@ file://). Any static web server works; `serve.py` is the smallest one.
 Click **Start**, pick a render size, and (optionally) add your own content first. Smaller render sizes
 are much faster: the engine draws everything in software on the CPU.
 
-## github pages
+## github actions build & pages
 
-pushing to `main` deploys the static site to github pages (`https://lumifaye.github.io/WASMBLOX2007/`) via `.github/workflows/pages.yml`, with `.nojekyll` keeping folders and assets untouched.
+every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml` to compile `openrbx.js` and `openrbx.wasm` fresh from `decompiled/` with emscripten `7.0.1`, run a headless node.js 3d render smoke check against the compiled wasm module, upload the `openrbx-wasm-build` workflow artifact, and deploy the compiled web bundle to github pages (`https://lumifaye.github.io/WASMBLOX2007/`).
 
 ## Places
 
@@ -39,7 +39,13 @@ you can also download classic client content directly from `MaximumADHD`'s githu
 ## Controls
 
 Right mouse button drag turns the camera; the wheel (or `I` / `O`) zooms; arrow keys / `,` `.` pan.
-Left click uses the engine's menu and tools. On touch, drag turns the camera and a tap clicks.
+Left click uses the engine's menu and tools.
+
+On phones and tablets, touch controls activate automatically (or toggle **Touch** on the floating HUD):
+- **Left thumbstick**: walk and strafe (`W` / `A` / `S` / `D`) once **Play Solo** is running
+- **Jump / Use / − / +**: jump (`Space`), click/use active tool, and zoom in or out
+- **Canvas gestures**: drag with one finger to orbit the camera, pinch with two fingers to zoom, and tap to click
+- **HUD pills**: open **Menu** (places, Lua console, `MaximumADHD` content packs), **Tools**, **Insert**, and **Play Solo** without needing a physical `` ` `` key
 
 ## decompiled bridge & wasm build
 
