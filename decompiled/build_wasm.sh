@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build openrbx.js + openrbx.wasm from the self-contained decompiled/ tree.
-# Requires Emscripten (emcmake / emcc / em++) and CMake >= 3.25 (Ninja optional).
+# Requires Emscripten (emcmake / emcc / em++) and CMake >= 3.25 (Ninja & ccache optional).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,13 +13,16 @@ if ! command -v emcmake >/dev/null 2>&1; then
   exit 1
 fi
 
-GEN_ARGS=()
+EXTRA_CMAKE_ARGS=()
 if command -v ninja >/dev/null 2>&1; then
-  GEN_ARGS=(-G Ninja)
+  EXTRA_CMAKE_ARGS+=(-G Ninja)
+fi
+if [ "${USE_CCACHE:-1}" != "0" ] && command -v ccache >/dev/null 2>&1; then
+  EXTRA_CMAKE_ARGS+=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
 fi
 
 emcmake cmake -S "${SCRIPT_DIR}" -B "${BUILD_DIR}" \
-  "${GEN_ARGS[@]}" \
+  "${EXTRA_CMAKE_ARGS[@]}" \
   -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
 
 cmake --build "${BUILD_DIR}" -j "${JOBS}"
