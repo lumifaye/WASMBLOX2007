@@ -260,6 +260,16 @@
     border-radius: 999px; padding: 5px 9px; font: 500 11.5px/1.3 var(--mono);
     font-variant-numeric: tabular-nums;
   }
+  .vol-wrap {
+    display: inline-flex; align-items: center; gap: 5px; padding: 0 4px;
+  }
+  .vol-slider {
+    width: 72px; accent-color: var(--accent); cursor: pointer;
+  }
+  .mobile-badge {
+    font-size: 12.5px; color: #b9e6cb; background: rgba(46,160,67,.16);
+    border: 1px solid rgba(46,160,67,.42); border-radius: 6px; padding: 7px 10px;
+  }
 
   /* On-screen multi-touch controls (thumbstick + action cluster) */
   .touch-controls {
@@ -336,6 +346,8 @@
               <p>The engine draws in software, so everything runs on your CPU. Pick a quality, optionally add your own content, then start. The view fills this window; press <kbd>`</kbd> any time for the debug tools. And thanks to <a href="https://github.com/OpenRBX-org/OpenRBX">https://github.com/OpenRBX-org/OpenRBX</a>
  for making this possible!</p>
 
+              <div class="mobile-badge" id="mobileBadge" hidden>Mobile device detected — on-screen joystick enabled &amp; tap-to-move disabled.</div>
+
               <div class="meter" id="meterEngine"><span>Engine <b id="engineLabel">waiting</b></span><div class="bar"><i></i></div></div>
               <div class="meter" id="meterContent"><span>Placeholder content <b id="contentLabel">waiting</b></span><div class="bar"><i></i></div></div>
 
@@ -360,9 +372,9 @@
 
               <label for="ghBootPack">download content from maximumadhd's github (optional)
                 <select id="ghBootPack">
-                  <option value="2007-mid">mid 2007 client (MaximumADHD/Roblox-2007-Client, 2.5 mb)</option>
-                  <option value="2007-mar">march 2007 0.3.368.0 (MaximumADHD/Roblox_0.3.368.0, 4.1 mb)</option>
-                  <option value="2008-mid">mid 2008 client (MaximumADHD/Roblox-2008-Client, 2.5 mb)</option>
+                  <option value="2007-mid">mid 2007 client + sounds (MaximumADHD/Roblox-2007-Client, 3.8 mb)</option>
+                  <option value="2007-mar">march 2007 0.3.368.0 + sounds (MaximumADHD/Roblox_0.3.368.0, 5.4 mb)</option>
+                  <option value="2008-mid">mid 2008 client + sounds (MaximumADHD/Roblox-2008-Client, 3.8 mb)</option>
                   <option value="custom">custom github repo or branch</option>
                 </select>
               </label>
@@ -412,6 +424,7 @@
   <div class="hud-bar" id="hudBar" aria-label="Quick controls">
     <span class="hud-fps" id="hudFps" aria-hidden="true">– fps</span>
     <button class="hud-btn" type="button" id="hudSoloBtn" title="Spawn Play Solo character">Play Solo</button>
+    <button class="hud-btn" type="button" id="hudSoundBtn" aria-pressed="true" title="Mute or unmute sound">Sound</button>
     <button class="hud-btn" type="button" id="hudToolsBtn" aria-pressed="false" title="Toggle studio tools">Tools</button>
     <button class="hud-btn" type="button" id="hudInsertBtn" aria-pressed="false" title="Toggle insert menu">Insert</button>
     <button class="hud-btn" type="button" id="hudTouchBtn" aria-pressed="false" title="Toggle on-screen touch controls">Touch</button>
@@ -458,6 +471,8 @@
             <option value="2">High</option>
           </select>
           <button class="btn" id="autoResBtn" aria-pressed="true" title="Automatically scale resolution down during heavy lag spikes">Auto FPS</button>
+          <button class="btn" id="soundBtn" aria-pressed="true" title="Mute or unmute sound">Sound</button>
+          <label class="vol-wrap" title="Master volume"><input type="range" id="volRange" class="vol-slider" min="0" max="100" value="80" aria-label="Master volume"></label>
           <button class="btn" id="uiBtn" aria-pressed="true" disabled>Engine UI</button>
           <button class="btn" id="smoothBtn" aria-pressed="false">Smooth</button>
           <button class="btn" id="fsBtn">Fullscreen</button>
@@ -572,8 +587,8 @@ print("dropped 5 bricks")</textarea>
   "use strict";
 
   var $ = function (id) { return document.getElementById(id); };
-  var ENGINE_WASM_BYTES = 5240897;       // used for the progress bar when the server sends no length
-  var ALLOWED_EXT = /\.(png|jpe?g|bmp|tga|dds|gif|fnt|xml|rbxm|rbxl|mesh|lua|txt)$/i;
+  var ENGINE_WASM_BYTES = 5209993;       // used for the progress bar when the server sends no length
+  var ALLOWED_EXT = /\.(png|jpe?g|bmp|tga|dds|gif|fnt|xml|rbxm|rbxl|mesh|lua|txt|wav|mp3|ogg|flac|m4a)$/i;
   var PLACE_EXT = /\.(rbxlx?|rbxmx?|xml)$/i;
   var MAX_FILE_BYTES = 12 * 1024 * 1024;
   var MAX_PLACE_BYTES = 64 * 1024 * 1024;
@@ -601,18 +616,75 @@ print("dropped 5 bricks")</textarea>
   var ghDownloading = false;
   var pendingBootPlace = null;           // {name, bytes}
   var wasmBytes = null;
-  var isCoarseTouch = (function () {
-    return !!(
-      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-      ("ontouchstart" in window) ||
-      (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
-    );
-  })();
-  if (isCoarseTouch) {
-    $("stage").classList.add("is-touch");
-    $("size").value = "240";
-    $("bootQuality").value = "0";
+  var bootSettingsTouched = false;
+  var touchUserOverride = false;
+
+  function detectMobileDevice() {
+    try {
+      var params = new URLSearchParams(location.search);
+      if (params.get("mobile") === "1") return true;
+      if (params.get("mobile") === "0") return false;
+    } catch (e) {}
+    if (navigator.userAgentData && navigator.userAgentData.mobile === true) return true;
+    var ua = navigator.userAgent || "";
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|CriOS|FxiOS|EdgiOS|OPiOS|SamsungBrowser|Silk|Kindle|PlayBook/i.test(ua)) {
+      return true;
+    }
+    // iPadOS 13+ in desktop Safari mode reports MacIntel with multi-touch points.
+    if ((/Macintosh/i.test(ua) || navigator.platform === "MacIntel") && navigator.maxTouchPoints > 1) {
+      return true;
+    }
+    // Primary pointer coarse + no hover (catches mobile WebViews & DevTools mobile emulation without false-positiving touchscreen Windows laptops).
+    if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.matchMedia("(hover: none)").matches) {
+      return true;
+    }
+    return false;
   }
+
+  var isCoarseTouch = detectMobileDevice();
+  function syncBootMobileUI(applyDefaults) {
+    $("stage").classList.toggle("is-touch", isCoarseTouch);
+    $("mobileBadge").hidden = !isCoarseTouch;
+    if (applyDefaults && isCoarseTouch && !bootSettingsTouched) {
+      $("size").value = "240";
+      $("bootQuality").value = "0";
+    }
+  }
+  syncBootMobileUI(true);
+  $("size").addEventListener("change", function () { bootSettingsTouched = true; });
+  $("bootQuality").addEventListener("change", function () { bootSettingsTouched = true; });
+
+  /* ---------- WebAudio unlock & master volume ---------- */
+  var soundMuted = false;
+  var soundVolume = 0.8;
+  try {
+    var savedVol = localStorage.getItem("openrbx_vol");
+    if (savedVol !== null && !isNaN(Number(savedVol))) soundVolume = Math.max(0, Math.min(1, Number(savedVol)));
+    soundMuted = localStorage.getItem("openrbx_muted") === "1";
+  } catch (e) {}
+
+  function unlockAudio() {
+    if (window.__openrbxUnlockAudio) window.__openrbxUnlockAudio();
+  }
+  function applyAudioSettings() {
+    var eff = soundMuted ? 0 : soundVolume;
+    var on = !soundMuted && soundVolume > 0;
+    $("volRange").value = String(Math.round(soundVolume * 100));
+    $("soundBtn").setAttribute("aria-pressed", String(on));
+    $("soundBtn").textContent = on ? "Sound" : "Muted";
+    $("hudSoundBtn").setAttribute("aria-pressed", String(on));
+    $("hudSoundBtn").textContent = on ? "Sound" : "Muted";
+    if (M && api.setVolume) api.setVolume(eff);
+    else if (window.__openrbxSetMasterVolume) window.__openrbxSetMasterVolume(eff);
+    try {
+      localStorage.setItem("openrbx_vol", String(soundVolume));
+      localStorage.setItem("openrbx_muted", soundMuted ? "1" : "0");
+    } catch (e) {}
+  }
+  applyAudioSettings();
+  ["pointerdown", "touchstart", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, unlockAudio, { passive: true, capture: true });
+  });
 
   /* ---------- status + log ---------- */
   function setStatus(text, state) { var el = $("status"); el.textContent = text; el.dataset.state = state || "busy"; }
@@ -1043,6 +1115,7 @@ print("dropped 5 bricks")</textarea>
   }
 
   function start() {
+    unlockAudio();
     $("start").disabled = true;
     $("bootMsg").hidden = true;
     setStatus("Starting…", "busy");
@@ -1069,6 +1142,8 @@ print("dropped 5 bricks")</textarea>
       api.init = M.cwrap("rbx_init", "number", ["number", "number", "string"]);
       api.resize = M._rbx_resize ? M.cwrap("rbx_resize", "number", ["number", "number"]) : null;
       api.setQuality = M._rbx_set_quality ? M.cwrap("rbx_set_quality", null, ["number"]) : null;
+      api.setMobileMode = M._rbx_set_mobile_mode ? M.cwrap("rbx_set_mobile_mode", null, ["number"]) : null;
+      api.setVolume = M._rbx_set_volume ? M.cwrap("rbx_set_volume", null, ["number"]) : null;
       api.perf = M._rbx_perf ? M.cwrap("rbx_perf", "number", ["number"]) : null;
       api.frame = M.cwrap("rbx_frame", "number", []);
       api.lua = M.cwrap("rbx_run_lua", "number", ["string", "string"]);
@@ -1091,6 +1166,9 @@ print("dropped 5 bricks")</textarea>
       var rc = api.init(W, H, "/content/");
       if (rc !== 0) throw new Error("The engine failed to initialise. The engine log shows the reason; missing content files are the usual cause.");
       if (api.setQuality) api.setQuality(initQuality);
+      if (api.setMobileMode) api.setMobileMode(isCoarseTouch ? 1 : 0);
+      applyAudioSettings();
+      unlockAudio();
 
       var canvas = $("view");
       canvas.width = W; canvas.height = H;
@@ -1171,6 +1249,21 @@ print("dropped 5 bricks")</textarea>
     this.setAttribute("aria-pressed", String(autoResEnabled));
     if (!autoResEnabled && activeTall !== targetTall) applyResolution(targetTall, true);
     syncAutoResLabel();
+  };
+
+  function toggleSoundMute() {
+    unlockAudio();
+    if (!soundMuted && soundVolume === 0) soundVolume = 0.8;
+    soundMuted = !soundMuted;
+    applyAudioSettings();
+  }
+  $("soundBtn").onclick = toggleSoundMute;
+  $("hudSoundBtn").onclick = toggleSoundMute;
+  $("volRange").oninput = function () {
+    unlockAudio();
+    soundVolume = Math.max(0, Math.min(1, Number(this.value) / 100));
+    soundMuted = soundVolume === 0;
+    applyAudioSettings();
   };
 
   $("smoothBtn").onclick = function () {
@@ -1504,9 +1597,9 @@ print("dropped 5 bricks")</textarea>
     var p = toEngine(e);
     api.mouse(5, p[0], p[1]);
     if (e.pointerType === "touch") {
-      if (!isCoarseTouch) {
+      if (!isCoarseTouch && !touchUserOverride) {
         isCoarseTouch = true;
-        $("stage").classList.add("is-touch");
+        syncBootMobileUI(false);
         setTouchControls(true);
       }
       canvasTouches[e.pointerId] = {
@@ -1541,7 +1634,7 @@ print("dropped 5 bricks")</textarea>
       if (!rec) return;
       var dx = e.clientX - rec.x, dy = e.clientY - rec.y;
       rec.x = e.clientX; rec.y = e.clientY;
-      if (Math.hypot(e.clientX - rec.startX, e.clientY - rec.startY) > 10) rec.moved = true;
+      if (Math.hypot(e.clientX - rec.startX, e.clientY - rec.startY) > 8) rec.moved = true;
       var ids = touchIds();
       if (ids.length === 1) {
         var p = toEngine(e);
@@ -1580,10 +1673,15 @@ print("dropped 5 bricks")</textarea>
     if (ids.length === 0) {
       pinchDist = 0; pinchAcc = 0;
       api.mouse(2, p[0], p[1]);
-      if (allowTap && !multiTouchGesture && !rec.moved && performance.now() - rec.t < 350) {
-        api.mouse(5, p[0], p[1]);
-        api.mouse(3, p[0], p[1]);
-        api.mouse(4, p[0], p[1]);
+      if (allowTap && !multiTouchGesture && !rec.moved && performance.now() - rec.t < 260) {
+        // In mobile mode, rbx_set_mobile_mode(1) disables NewNullTool tap-to-move in C++ while keeping HopperBin/UI taps active.
+        // If an older cached WASM lacks rbx_set_mobile_mode, restrict synthetic taps to the top/bottom HUD strips so tap-to-move can never fire.
+        var allowClick = !touchControlsOn || !!api.setMobileMode || (p[1] <= 36 || p[1] >= H - 84);
+        if (allowClick) {
+          api.mouse(5, p[0], p[1]);
+          api.mouse(3, p[0], p[1]);
+          api.mouse(4, p[0], p[1]);
+        }
       }
       multiTouchGesture = false;
     } else if (ids.length === 1) {
@@ -1669,13 +1767,40 @@ print("dropped 5 bricks")</textarea>
 
   /* ---------- virtual thumbstick & mobile action buttons ---------- */
   var touchControlsOn = false;
-  function setTouchControls(on) {
+  function setTouchControls(on, fromManual) {
+    if (fromManual) touchUserOverride = true;
     touchControlsOn = !!on;
     $("touchControls").hidden = !touchControlsOn;
     $("hudTouchBtn").setAttribute("aria-pressed", String(touchControlsOn));
+    $("stage").classList.toggle("is-touch", touchControlsOn);
+    if (M && api.setMobileMode) api.setMobileMode(touchControlsOn ? 1 : 0);
     if (!touchControlsOn) resetStick();
   }
-  $("hudTouchBtn").onclick = function () { setTouchControls(!touchControlsOn); };
+  $("hudTouchBtn").onclick = function () { setTouchControls(!touchControlsOn, true); };
+
+  // Auto-detect mobile on boot-screen touch or dynamic media-query change (e.g. tablet detach / DevTools device toggle).
+  window.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "touch" && !isCoarseTouch && !touchUserOverride) {
+      isCoarseTouch = true;
+      syncBootMobileUI(!M);
+      if (M) setTouchControls(true, false);
+    }
+  }, { passive: true, capture: true });
+
+  if (window.matchMedia) {
+    var mqCoarse = window.matchMedia("(pointer: coarse)");
+    var onMqChange = function () {
+      if (touchUserOverride) return;
+      var nextMobile = detectMobileDevice();
+      if (nextMobile !== isCoarseTouch) {
+        isCoarseTouch = nextMobile;
+        syncBootMobileUI(!M);
+        if (M) setTouchControls(isCoarseTouch, false);
+      }
+    };
+    if (mqCoarse.addEventListener) mqCoarse.addEventListener("change", onMqChange);
+    else if (mqCoarse.addListener) mqCoarse.addListener(onMqChange);
+  }
 
   var stickEl = $("touchStick"), puckEl = $("touchPuck");
   var stickPointerId = null;
@@ -1847,7 +1972,7 @@ print("dropped 5 bricks")</textarea>
       return;
     }
     $("soloBtn").click();
-    setTouchControls(true);
+    if (isCoarseTouch && !touchUserOverride) setTouchControls(true, false);
   };
   // Capture phase: the engine must never see the key that opens the debug tools.
   window.addEventListener("keydown", function (e) {
