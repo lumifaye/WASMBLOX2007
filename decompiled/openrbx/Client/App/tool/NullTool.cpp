@@ -12,6 +12,8 @@
 
 namespace RBX {
 
+bool g_rbx_mobile_mode = false;
+
 char sNullTool[] = "NullTool";
 
 char sNewNullTool[] = "NewNullTool";
@@ -20,6 +22,11 @@ NewNullTool::~NewNullTool() = default;
 
 void NewNullTool::onMouseIdle(const UIEvent& uiEvent)
 {
+	if (g_rbx_mobile_mode) {
+		cursor = "ArrowCursor";
+		hasWaypoint = false;
+		return;
+	}
 	if (getPartByLocalCharacter(uiEvent, waypoint) && characterCanReach(waypoint)) {
 		cursor = "ArrowCursor";
 	}
@@ -30,6 +37,11 @@ void NewNullTool::onMouseIdle(const UIEvent& uiEvent)
 
 void NewNullTool::onMouseHover(const UIEvent& uiEvent)
 {
+	if (g_rbx_mobile_mode) {
+		cursor = "ArrowCursor";
+		hasWaypoint = false;
+		return;
+	}
 	if (getPartByLocalCharacter(uiEvent, waypoint) && characterCanReach(waypoint)) {
 		cursor = "ArrowCursor";
 		hasWaypoint = true;
@@ -42,6 +54,10 @@ void NewNullTool::onMouseHover(const UIEvent& uiEvent)
 
 MouseCommand* NewNullTool::onMouseDown(const UIEvent& uiEvent)
 {
+	if (g_rbx_mobile_mode) {
+		hasWaypoint = false;
+		return this;
+	}
 	G3D::Vector3 hitPoint;
 	PartInstance* part = getPartByLocalCharacter(uiEvent, hitPoint);
 	if (part && characterCanReach(hitPoint)) {
@@ -68,6 +84,9 @@ NewNullTool::NewNullTool(Workspace* workspace)
 
 void NewNullTool::render3dAdorn(Adorn* adorn)
 {
+	if (g_rbx_mobile_mode) {
+		return;
+	}
 	if (hasWaypoint) {
 		if (ControllerService* service = ServiceProvider::find<ControllerService>(workspace)) {
 			NavKeys navKeys;
