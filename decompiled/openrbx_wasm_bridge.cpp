@@ -5,8 +5,10 @@
 #include "appdraw/AdornG3D.h"
 #include "humanoid/Humanoid.h"
 #include "network/API.h"
+#include "network/Client.h"
 #include "network/Player.h"
 #include "network/Players.h"
+#include "network/Server.h"
 #include "rbxview/View.h"
 #include "ViewBase.h"
 #include "renderlib/Mesh.h"
@@ -64,6 +66,15 @@
 #include <vector>
 
 extern "C" void rbx_wasm_audio_set_master_volume(float vol);
+extern "C" void rbx_wasm_net_set_local_ip(const char* ip);
+extern "C" void rbx_wasm_net_enqueue(
+	unsigned int srcBinaryAddr,
+	unsigned short srcPort,
+	unsigned short dstPort,
+	const unsigned char* data,
+	int len
+);
+extern "C" void rbx_wasm_net_pump_all();
 namespace RBX {
 extern bool g_rbx_mobile_mode;
 }
@@ -270,6 +281,40 @@ public:
 	}
 };
 
+class ChatForwarder : public RBX::Listener<RBX::Network::Players, RBX::Network::ChatMessage>
+{
+public:
+	RBX::Network::Players* boundPlayers = nullptr;
+
+	void bind(RBX::Network::Players* players)
+	{
+		if (boundPlayers == players) {
+			return;
+		}
+		if (boundPlayers) {
+			RBX::stopListening<RBX::Network::Players, RBX::Network::ChatMessage>(boundPlayers, this);
+		}
+		boundPlayers = players;
+		if (boundPlayers) {
+			RBX::startListening<RBX::Network::Players, RBX::Network::ChatMessage>(boundPlayers, this);
+		}
+	}
+
+	void onEvent(const RBX::Network::Players*, RBX::Network::ChatMessage event) override
+	{
+		const char* sender = event.source ? event.source->getName().c_str() : "Server";
+		EM_ASM(
+			{
+				if (Module && typeof Module._onChat === "function") {
+					Module._onChat(UTF8ToString($0), UTF8ToString($1));
+				}
+			},
+			sender,
+			event.message.c_str()
+		);
+	}
+};
+
 // 624-byte engine singleton stored at 841208 (g_state).
 struct State
 {
@@ -281,11 +326,13 @@ struct State
 	std::unique_ptr<RBX::AdornG3D> adorn;                    // +32
 	std::unique_ptr<RBX::View::View> view;                   // +36
 	std::unique_ptr<LogForwarder> logForwarder;              // +40
+	ChatForwarder chatForwarder;
 	WebUserInput input;                                      // +44  (548 bytes)
 	WebMetric metric;                                        // +592 (4 bytes + 4-byte align)
 	double nextStepTime = 0.0;                               // +600
 	int totalSteps = 0;                                      // +608
 	bool hideGui = false;                                    // +612
+	bool headless = false;
 	int width = 0;                                           // +616
 	int height = 0;                                          // +620
 	int qualityLevel = 1;                                    // 0=turbo, 1=balanced, 2=high
@@ -324,6 +371,77 @@ double nowSeconds()
 	return RBX::getRealTime();
 }
 
+void attachDataModelServices(State* state)
+{
+	RBX::DataModel::Lock lock(state->dataModel);
+	state->dataModel->create<RBX::Soundscape::SoundService>();
+	state->chatForwarder.bind(state->dataModel->create<RBX::Network::Players>());
+
+	if (state->headless) {
+		return;
+	}
+
+	RBX::Workspace* workspace = state->dataModel->getWorkspace();
+
+	// optional /verbs.txt override in memfs; defaults to all 10 camera commands.
+	std::string enabledVerbs = "fixed panleft panright tiltup tiltdown zoomin zoomout center extents modelview";
+	if (std::FILE* vf = std::fopen("/verbs.txt", "r")) {
+		char buf[256]{};
+		std::fread(buf, 1, sizeof(buf) - 1, vf);
+		std::fclose(vf);
+		enabledVerbs = buf;
+	}
+
+	auto hasToken = [&enabledVerbs](const char* token) {
+		return enabledVerbs.find(token) != std::string::npos;
+	};
+
+	if (hasToken("fixed")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::FixedCameraCommand>(workspace));
+	}
+	if (hasToken("panleft")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraPanLeftCommand>(workspace));
+	}
+	if (hasToken("panright")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraPanRightCommand>(workspace));
+	}
+	if (hasToken("tiltup")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraTiltUpCommand>(workspace));
+	}
+	if (hasToken("tiltdown")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraTiltDownCommand>(workspace));
+	}
+	if (hasToken("zoomin")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomInCommand>(workspace));
+	}
+	if (hasToken("zoomout")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomOutCommand>(workspace));
+	}
+	if (hasToken("center")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraCenterCommand>(workspace));
+	}
+	if (hasToken("extents")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomExtentsCommand>(workspace));
+	}
+	if (hasToken("modelview")) {
+		state->extraVerbs.push_back(std::make_unique<RBX::CameraModelViewCommand>(workspace));
+	}
+
+	state->documentVerbs = std::make_unique<RBX::DocumentVerbs>(state->dataModel.get());
+
+	RBX::DataModel* dm = state->dataModel.get();
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "Exit", true));
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ToggleFullScreen", true));
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "Help", true));
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "TogglePlayMode", true));
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ToggleToolbox", true));
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "LockPlayMode", true));
+	state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ReportAbuse", false));
+
+	state->dataModel->buildGui(state->adorn.get());
+	state->dataModel->create<RBX::ControllerService>()->setHardwareDevice(&state->input);
+}
+
 } // namespace
 
 extern "C" {
@@ -353,6 +471,7 @@ int rbx_init(int width, int height, const char* contentPath)
 		g_state = new State();
 		g_state->width = width;
 		g_state->height = height;
+		g_state->headless = false;
 
 		g_state->logForwarder = std::make_unique<LogForwarder>();
 		if (std::shared_ptr<RBX::StandardOut> out = RBX::StandardOut::singleton()) {
@@ -373,70 +492,7 @@ int rbx_init(int width, int height, const char* contentPath)
 
 		g_state->dataModel = RBX::DataModel::createDataModel();
 		g_state->view = std::make_unique<RBX::View::View>(g_state->dataModel);
-
-		{
-			RBX::DataModel::Lock lock(g_state->dataModel);
-			g_state->dataModel->create<RBX::Soundscape::SoundService>();
-			RBX::Workspace* workspace = g_state->dataModel->getWorkspace();
-
-			// optional /verbs.txt override in memfs; defaults to all 10 camera commands.
-			std::string enabledVerbs = "fixed panleft panright tiltup tiltdown zoomin zoomout center extents modelview";
-			if (std::FILE* vf = std::fopen("/verbs.txt", "r")) {
-				char buf[256]{};
-				std::fread(buf, 1, sizeof(buf) - 1, vf);
-				std::fclose(vf);
-				enabledVerbs = buf;
-			}
-
-			auto hasToken = [&enabledVerbs](const char* token) {
-				return enabledVerbs.find(token) != std::string::npos;
-			};
-
-			if (hasToken("fixed")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::FixedCameraCommand>(workspace));
-			}
-			if (hasToken("panleft")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraPanLeftCommand>(workspace));
-			}
-			if (hasToken("panright")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraPanRightCommand>(workspace));
-			}
-			if (hasToken("tiltup")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraTiltUpCommand>(workspace));
-			}
-			if (hasToken("tiltdown")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraTiltDownCommand>(workspace));
-			}
-			if (hasToken("zoomin")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomInCommand>(workspace));
-			}
-			if (hasToken("zoomout")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomOutCommand>(workspace));
-			}
-			if (hasToken("center")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraCenterCommand>(workspace));
-			}
-			if (hasToken("extents")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraZoomExtentsCommand>(workspace));
-			}
-			if (hasToken("modelview")) {
-				g_state->extraVerbs.push_back(std::make_unique<RBX::CameraModelViewCommand>(workspace));
-			}
-
-			g_state->documentVerbs = std::make_unique<RBX::DocumentVerbs>(g_state->dataModel.get());
-
-			RBX::DataModel* dm = g_state->dataModel.get();
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "Exit", true));
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ToggleFullScreen", true));
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "Help", true));
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "TogglePlayMode", true));
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ToggleToolbox", true));
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "LockPlayMode", true));
-			g_state->extraVerbs.push_back(std::make_unique<ShellVerb>(dm, "ReportAbuse", false));
-
-			g_state->dataModel->buildGui(g_state->adorn.get());
-			g_state->dataModel->create<RBX::ControllerService>()->setHardwareDevice(&g_state->input);
-		}
+		attachDataModelServices(g_state);
 
 		g_state->nextStepTime = nowSeconds();
 		return 0;
@@ -453,9 +509,86 @@ int rbx_init(int width, int height, const char* contentPath)
 }
 
 EMSCRIPTEN_KEEPALIVE
+int rbx_init_headless(const char* contentPath)
+{
+	if (g_state) {
+		return 0;
+	}
+
+	try {
+		RBX::Profiling::init(true);
+		static RBX::FactoryRegistrator s_factoryRegistrator;
+		(void) s_factoryRegistrator;
+
+		RBX::Soundscape::SoundService::soundDisabled = true;
+		RBX::GameSettings::singleton().soundEnabled = false;
+		RBX::ViewBase::getShadowsEnabled() = false;
+		RBX::Network::API::init("0, 3, 676, 0");
+
+		if (contentPath && contentPath[0] != '\0') {
+			RBX::ContentProvider::singleton().setAssetFolder(contentPath);
+		}
+
+		g_state = new State();
+		g_state->headless = true;
+
+		g_state->logForwarder = std::make_unique<LogForwarder>();
+		if (std::shared_ptr<RBX::StandardOut> out = RBX::StandardOut::singleton()) {
+			RBX::startListening<RBX::StandardOut, RBX::StandardOutMessage>(out.get(), g_state->logForwarder.get());
+		}
+
+		g_state->dataModel = RBX::DataModel::createDataModel();
+		attachDataModelServices(g_state);
+		g_state->nextStepTime = nowSeconds();
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_init_headless", e);
+		return -1;
+	}
+	catch (...) {
+		std::fwrite("[error] rbx_init_headless: unknown exception\n", 1, 45, stdout);
+		std::fflush(stdout);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_reset()
+{
+	if (!g_state) {
+		return -1;
+	}
+	try {
+		g_state->chatForwarder.bind(nullptr);
+		g_state->extraVerbs.clear();
+		g_state->documentVerbs.reset();
+		g_state->view.reset();
+		if (g_state->dataModel) {
+			RBX::DataModel::closeDataModel(g_state->dataModel, false);
+			g_state->dataModel.reset();
+		}
+		std::memset(g_state->input.keys, 0, sizeof(g_state->input.keys));
+		g_state->hideGui = false;
+
+		g_state->dataModel = RBX::DataModel::createDataModel();
+		if (!g_state->headless) {
+			g_state->view = std::make_unique<RBX::View::View>(g_state->dataModel);
+		}
+		attachDataModelServices(g_state);
+		g_state->nextStepTime = nowSeconds();
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_reset", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
 int rbx_resize(int width, int height)
 {
-	if (!g_state || width < 64 || height < 64 || width > 2048 || height > 2048) {
+	if (!g_state || g_state->headless || width < 64 || height < 64 || width > 2048 || height > 2048) {
 		return -1;
 	}
 	if (width == g_state->width && height == g_state->height) {
@@ -543,7 +676,7 @@ void rbx_set_volume(float volume)
 EMSCRIPTEN_KEEPALIVE
 std::uint8_t* rbx_frame()
 {
-	if (!g_state) {
+	if (!g_state || g_state->headless) {
 		return nullptr;
 	}
 
@@ -551,8 +684,11 @@ std::uint8_t* rbx_frame()
 		const double t0 = emscripten_get_now();
 		const int stepsBefore = g_state->totalSteps;
 
+		rbx_wasm_net_pump_all();
+
 		RBX::RunService* runService = g_state->dataModel->find<RBX::RunService>();
-		if (runService && runService->isRunState()) {
+		const bool clientPresent = RBX::Network::Client::clientIsPresent(g_state->dataModel.get(), false);
+		if (runService && (runService->isRunState() || clientPresent)) {
 			// run fixed-dt physics/heartbeat steps with a 10ms catch-up budget to prevent lag spirals.
 			for (int i = 0; i < 3; ++i) {
 				const double now = nowSeconds();
@@ -572,6 +708,7 @@ std::uint8_t* rbx_frame()
 				g_state->nextStepTime += static_cast<double>(runService->getPeriod());
 				++g_state->totalSteps;
 			}
+			rbx_wasm_net_pump_all();
 		}
 		else {
 			g_state->nextStepTime = nowSeconds();
@@ -911,6 +1048,154 @@ void rbx_key(int keyCode, int down, int modCode)
 		g_state->dataModel->processGui(ev);
 	}
 	catch (...) {
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_step_headless(double maxBudgetMs)
+{
+	if (!g_state || !g_state->dataModel) {
+		return -1;
+	}
+	try {
+		const double t0 = emscripten_get_now();
+		rbx_wasm_net_pump_all();
+
+		RBX::RunService* runService = g_state->dataModel->find<RBX::RunService>();
+		const bool clientPresent = RBX::Network::Client::clientIsPresent(g_state->dataModel.get(), false);
+		const bool serverPresent = RBX::Network::Server::serverIsPresent(g_state->dataModel.get(), false);
+		int stepped = 0;
+		if (runService && (runService->isRunState() || clientPresent || serverPresent)) {
+			const double budget = (maxBudgetMs > 1.0) ? maxBudgetMs : 18.0;
+			for (int i = 0; i < 4; ++i) {
+				const double now = nowSeconds();
+				if (now < g_state->nextStepTime) {
+					break;
+				}
+				if (now - g_state->nextStepTime > 0.16) {
+					g_state->nextStepTime = now;
+				}
+				if (i > 0 && (emscripten_get_now() - t0) > budget) {
+					g_state->nextStepTime = now;
+					break;
+				}
+				if (!runService->stepOne(g_state->dataModel, g_state->nextStepTime)) {
+					break;
+				}
+				g_state->nextStepTime += static_cast<double>(runService->getPeriod());
+				++g_state->totalSteps;
+				++stepped;
+			}
+			rbx_wasm_net_pump_all();
+		}
+		else {
+			g_state->nextStepTime = nowSeconds();
+		}
+		return stepped;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_step_headless", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_net_set_ip(const char* ip)
+{
+	rbx_wasm_net_set_local_ip(ip);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_net_push(std::uint32_t srcBinaryAddr, int srcPort, int dstPort, const std::uint8_t* data, int len)
+{
+	rbx_wasm_net_enqueue(
+		srcBinaryAddr,
+		static_cast<unsigned short>(srcPort & 0xffff),
+		static_cast<unsigned short>(dstPort & 0xffff),
+		data,
+		len
+	);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_net_poll()
+{
+	rbx_wasm_net_pump_all();
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_chat(const char* message)
+{
+	if (!g_state || !g_state->dataModel || !message || message[0] == '\0') {
+		return -1;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::Security::Impersonator impersonate(RBX::Security::TrustedWebService);
+		RBX::Network::Players* players = g_state->dataModel->find<RBX::Network::Players>();
+		if (!players || !players->getLocalPlayer()) {
+			return -1;
+		}
+		players->chat(std::string(message));
+		rbx_wasm_net_pump_all();
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_chat", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_net_drop_peer(const char* ipv4)
+{
+	if (!g_state || !g_state->dataModel || !ipv4 || !ipv4[0]) {
+		return 0;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		RBX::Security::Impersonator impersonate(RBX::Security::TrustedWebService);
+		RBX::Network::Server* server = g_state->dataModel->find<RBX::Network::Server>();
+		if (!server || !server->getChildren()) {
+			return 0;
+		}
+		const std::string target(ipv4);
+		const std::string prefix = target + ":";
+		std::vector<std::shared_ptr<RBX::Network::Replicator>> toClose;
+		for (const auto& child : *server->getChildren()) {
+			if (auto* rep = dynamic_cast<RBX::Network::Replicator*>(child.get())) {
+				const std::string& nm = rep->getName();
+				if (nm == target || nm.compare(0, prefix.size(), prefix) == 0) {
+					toClose.push_back(std::static_pointer_cast<RBX::Network::Replicator>(child));
+				}
+			}
+		}
+		for (const auto& rep : toClose) {
+			rep->closeConnection();
+		}
+		return static_cast<int>(toClose.size());
+	}
+	catch (const std::exception& e) {
+		logError("rbx_net_drop_peer", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+int rbx_get_player_count()
+{
+	if (!g_state || !g_state->dataModel) {
+		return 0;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		if (RBX::Network::Players* players = g_state->dataModel->find<RBX::Network::Players>()) {
+			return players->numPlayers();
+		}
+		return 0;
+	}
+	catch (...) {
+		return 0;
 	}
 }
 
