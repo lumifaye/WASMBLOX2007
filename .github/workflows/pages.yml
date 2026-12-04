@@ -1,4 +1,4 @@
-name: deploy github pages
+name: build wasm and deploy github pages
 
 on:
   push:
@@ -23,19 +23,135 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@v6
+
       - name: setup pages
         uses: actions/configure-pages@v6
-      - name: prepare static site
+
+      - name: install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build ccache
+          cmake --version
+          ninja --version
+
+      - name: restore ccache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: openrbx-wasm-ccache-${{ runner.os }}-${{ hashFiles('decompiled/CMakeLists.txt', 'decompiled/openrbx_wasm_bridge.cpp', 'decompiled/wasm_stubs.cpp') }}
+          restore-keys: |
+            openrbx-wasm-ccache-${{ runner.os }}-
+
+      - name: setup emscripten 7.0.1
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git /tmp/emsdk
+          /tmp/emsdk/emsdk install 7.0.1
+          /tmp/emsdk/emsdk activate 7.0.1
+
+      - name: compile openrbx.js and openrbx.wasm from decompiled/
+        shell: bash
+        run: |
+          set -euo pipefail
+          source /tmp/emsdk/emsdk_env.sh
+          export CCACHE_DIR="${RUNNER_TEMP}/ccache"
+          export CCACHE_MAXSIZE="500M"
+          chmod +x ./decompiled/build_wasm.sh
+          BUILD_DIR=/tmp/openrbx-wasm-build ./decompiled/build_wasm.sh
+          ccache -s || true
+
+      - name: smoke-test compiled wasm bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          source /tmp/emsdk/emsdk_env.sh
+          node - << 'EOF'
+          const fs = require("fs");
+          const inline = JSON.parse(fs.readFileSync("content/inline.json", "utf8"));
+          const entries = Array.isArray(inline) ? inline : Object.entries(inline).map(([k, v]) => ({ path: k, data: v }));
+
+          function putFile(FS, root, parts, bytes) {
+            let dir = root;
+            for (let i = 0; i < parts.length - 1; i++) {
+              const seg = parts[i];
+              let hit = null;
+              try {
+                for (const n of FS.readdir(dir)) {
+                  if (n.toLowerCase() === seg.toLowerCase()) hit = n;
+                }
+              } catch (e) {}
+              dir = dir + "/" + (hit || seg);
+              if (!hit) FS.mkdir(dir);
+            }
+            FS.writeFile(dir + "/" + parts[parts.length - 1], bytes);
+          }
+
+          function copyDirToFS(FS, hostDir) {
+            for (const ent of fs.readdirSync(hostDir, { withFileTypes: true })) {
+              if (!ent.isDirectory()) continue;
+              const walk = (d, rel) => {
+                for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                  if (e.isDirectory()) walk(d + "/" + e.name, [...rel, e.name]);
+                  else putFile(FS, "/content", [...rel, e.name], fs.readFileSync(d + "/" + e.name));
+                }
+              };
+              walk(hostDir + "/" + ent.name, [ent.name]);
+            }
+          }
+
+          (async () => {
+            const createOpenRBX = require("/tmp/openrbx-wasm-build/openrbx.js");
+            const M = await createOpenRBX({ print: s => console.log(s), printErr: s => console.error(s) });
+            M.FS.mkdirTree("/content");
+            for (const item of entries) {
+              putFile(M.FS, "/content", item.path.split("/"), Buffer.from(item.data || item.b64 || item.bytes, "base64"));
+            }
+            copyDirToFS(M.FS, "content");
+            const initRc = M.ccall("rbx_init", "number", ["number", "number", "string"], [320, 240, "/content"]);
+            if (initRc !== 0) throw new Error("rbx_init failed: " + initRc);
+            const luaRc = M.ccall("rbx_run_lua", "number", ["string", "string"], [
+              'local p = Instance.new("Part", workspace); p.Position = Vector3.new(0, 8, 0); local s = Instance.new("Sound", workspace); print("CI smoke ok:", p.Name, s.className)',
+              "ci-smoke"
+            ]);
+            if (luaRc !== 0) throw new Error("rbx_run_lua failed: " + luaRc);
+            let fbPtr = 0;
+            for (let i = 0; i < 5; i++) fbPtr = M.ccall("rbx_frame", "number", [], []);
+            if (!fbPtr) throw new Error("rbx_frame returned null framebuffer");
+            const fb = M.HEAPU8.subarray(fbPtr, fbPtr + 320 * 240 * 4);
+            let nonZero = 0;
+            for (let i = 0; i < fb.length; i += 4) {
+              if (fb[i] || fb[i + 1] || fb[i + 2]) nonZero++;
+            }
+            console.log("Rendered non-zero pixels:", nonZero, "/ 76800");
+            if (nonZero < 50000) throw new Error("Unexpectedly blank frame: " + nonZero);
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: upload compiled wasm build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: openrbx-wasm-build
+          path: |
+            /tmp/openrbx-wasm-build/openrbx.js
+            /tmp/openrbx-wasm-build/openrbx.wasm
+
+      - name: prepare static site from compiled build
         run: |
           mkdir -p _site
-          cp index.html openrbx.js openrbx.wasm scenes.js .nojekyll _site/
+          cp index.html scenes.js .nojekyll _site/
+          cp /tmp/openrbx-wasm-build/openrbx.js /tmp/openrbx-wasm-build/openrbx.wasm _site/
           if [ -f github-sources.js ]; then cp github-sources.js _site/; fi
           cp -r content _site/content
           if [ -d maps ]; then cp -r maps _site/maps; fi
-      - name: upload artifact
+          ls -lh _site/openrbx.js _site/openrbx.wasm
+
+      - name: upload pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: "_site"
+
       - name: deploy to github pages
         id: deployment
         uses: actions/deploy-pages@v5
