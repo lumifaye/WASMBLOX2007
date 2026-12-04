@@ -111,7 +111,41 @@ SkyRef Sky::fromFile(
 
     TextureRef faceTextures[6];
     bool useCubeMap;
+    TextureRef envCubeMap;
 
+#ifdef G3D_OSMESA
+    {
+        const int skyScale = max(2, scaleDownFactor);
+        static const char* ext[] = {"up", "lf", "rt", "bk", "ft", "dn"};
+        // _filename[0..5] is passed in cube-map face order: {ft, bk, up, dn, rt, lf}
+        static const int cubeIdx[] = {2, 5, 4, 1, 0, 3};
+
+        if (_filename[1] == "") {
+            for (int t = 0; t < 6; ++t) {
+                faceTextures[t] = Texture::fromFile(filenameBase + ext[t] + filenameExt,
+                    format, Texture::TILE, Texture::BILINEAR_NO_MIPMAP, Texture::DIM_2D,
+                    1.0, Texture::DEPTH_NORMAL, 1.0, 1.0f / skyScale);
+            }
+            if (GLCaps::supports_GL_ARB_texture_cube_map() && !GLCaps::hasBug_normalMapTexGen()) {
+                envCubeMap = Texture::fromFile(filenameBase + "*" + filenameExt,
+                    format, Texture::CLAMP, Texture::BILINEAR_NO_MIPMAP, Texture::DIM_CUBE_MAP,
+                    1.0, Texture::DEPTH_NORMAL, 1.0, 1.0f / max(8, scaleDownFactor));
+            }
+        } else {
+            for (int t = 0; t < 6; ++t) {
+                faceTextures[t] = Texture::fromFile(_filename[cubeIdx[t]],
+                    format, Texture::TILE, Texture::BILINEAR_NO_MIPMAP, Texture::DIM_2D,
+                    1.0, Texture::DEPTH_NORMAL, 1.0, 1.0f / skyScale);
+            }
+            if (GLCaps::supports_GL_ARB_texture_cube_map() && !GLCaps::hasBug_normalMapTexGen()) {
+                envCubeMap = Texture::fromFile(_filename,
+                    format, Texture::CLAMP, Texture::BILINEAR_NO_MIPMAP, Texture::DIM_CUBE_MAP,
+                    1.0, Texture::DEPTH_NORMAL, 1.0, 1.0f / max(8, scaleDownFactor));
+            }
+        }
+        useCubeMap = false;
+    }
+#else
     if (GLCaps::supports_GL_ARB_texture_cube_map() && ! GLCaps::hasBug_normalMapTexGen()) {
    
         if (_filename[1] == "") {
@@ -154,8 +188,13 @@ SkyRef Sky::fromFile(
 
         useCubeMap = false;
     }
+#endif
     
-    return new Sky(rd, faceTextures, directory, useCubeMap, _drawCelestialBodies, quality);
+    SkyRef result = new Sky(rd, faceTextures, directory, useCubeMap, _drawCelestialBodies, quality);
+    if (envCubeMap.notNull()) {
+        result->cubeMap = envCubeMap;
+    }
+    return result;
 }
 
 
@@ -290,15 +329,18 @@ static void hackProjectionMatrix(RenderDevice* renderDevice) {
 void Sky::vertex(RenderDevice* renderDevice, 
                  float x, float y, float z, float s, float t) const {
     const double w = 0;
-    const bool cube = (cubeMap.notNull());
+    const bool cube = (cubeMap.notNull() && texture[0].isNull());
 
     if (cube) {
         // Texcoord generation will move this normal to tex coord 0
         renderDevice->setNormal(Vector3(x,y,z));
     } else {
-        if (!GLCaps::supports_GL_EXT_texture_edge_clamp()) {
+        #ifndef G3D_OSMESA
+        if (!GLCaps::supports_GL_EXT_texture_edge_clamp())
+        #endif
+        {
             // Move the edge coordinates towards the center just
-            // enough that the black clamped border isn't sampled.
+            // enough that the black clamped border or wrapped edge isn't sampled.
             if (s == 0) {
                 s += (0.6f / (float)texture[0]->texelWidth());
             } else if (s == 1) {
@@ -320,7 +362,7 @@ void Sky::vertex(RenderDevice* renderDevice,
 void Sky::renderBox(RenderDevice* renderDevice) const {
     renderDevice->pushState();
 
-    bool cube = (cubeMap.notNull());
+    bool cube = (cubeMap.notNull() && texture[0].isNull());
 
     if (cube) {
         renderDevice->setTexture(0, cubeMap);
@@ -454,7 +496,12 @@ void Sky::render(
         renderDevice->setColor(lighting.skyAmbient * renderDevice->getBrightScale());
         renderDevice->setCullFace(RenderDevice::CULL_BACK);
         renderDevice->disableDepthWrite();
+        #ifdef G3D_OSMESA
+        renderDevice->setDepthRange(1.0, 1.0);
+        renderDevice->setDepthTest(RenderDevice::DEPTH_LEQUAL);
+        #else
         renderDevice->setDepthTest(RenderDevice::DEPTH_ALWAYS_PASS);
+        #endif
 
 
 	    // Draw the sky box
@@ -490,6 +537,26 @@ void Sky::drawMoonAndStars(
         float k = (3.001 - square(lighting.skyAmbient.length()));// * renderDevice->getBrightScale();
 		float s = k;
 		k *= renderDevice->getBrightScale();
+        #ifdef G3D_OSMESA
+        if (k * lighting.emissiveScale.average() > 0.12f && star.size() > 0) {
+            renderDevice->pushState();
+            renderDevice->setObjectToWorldMatrix((lighting.physicallyCorrect ? lighting.trueStarFrame : lighting.starFrame));
+            renderDevice->setBlendFunc(RenderDevice::BLEND_SRC_ALPHA, RenderDevice::BLEND_ONE);
+            glPushAttrib(GL_POINT_BIT|GL_CURRENT_BIT);
+            glPointSize(1.0f);
+            glBegin(GL_POINTS);
+                const int step = max(1, star.size() / 400);
+                for (int i = star.size() - 1; i >= 0; i -= step) {
+                    const float b = starIntensity[i] * k;
+                    glColor3f(b * lighting.emissiveScale.r, b * lighting.emissiveScale.g, b * lighting.emissiveScale.b);
+                    glVertex3fv(star[i]);
+                }
+            glEnd();
+            glPopAttrib();
+            renderDevice->popState();
+        }
+        (void)s;
+        #else
 		renderDevice->pushState();
             // Rotate stars
 			renderDevice->setObjectToWorldMatrix((lighting.physicallyCorrect ? lighting.trueStarFrame : lighting.starFrame));
@@ -511,6 +578,7 @@ void Sky::drawMoonAndStars(
             glPopAttrib();
 
         renderDevice->popState();
+        #endif
     }
 
     renderDevice->setTexture(0, moon);
@@ -550,6 +618,11 @@ void Sky::renderLensFlare(
     const LightingParameters&           lighting) {
 	
     debugAssert(renderDevice != NULL);
+    #ifdef G3D_OSMESA
+    (void)renderDevice;
+    (void)lighting;
+    return;
+    #endif
 
     if (! drawCelestialBodies) {
         return;
