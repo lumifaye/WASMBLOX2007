@@ -53,11 +53,19 @@ static bool hasAutoMipMap() {
 
 
 Texture::Settings::Settings() : 
+#ifdef G3D_OSMESA
+    interpolateMode(BILINEAR_NO_MIPMAP),
+    wrapMode(TILE),
+    depthReadMode(DEPTH_NORMAL),
+    maxAnisotropy(1.0),
+    autoMipMap(false),
+#else
     interpolateMode(TRILINEAR_MIPMAP),
     wrapMode(TILE),
     depthReadMode(DEPTH_NORMAL),
     maxAnisotropy(2.0),
     autoMipMap(true),
+#endif
     minMipMap(-1000),
     maxMipMap(1000) {
 }
@@ -390,30 +398,45 @@ static void setTexParameters(
 
     switch (settings.interpolateMode) {
     case Texture::TRILINEAR_MIPMAP:
+    #ifdef G3D_OSMESA
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    #else
         glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 
         if (hasAutoMipMap()) {  
             glTexParameteri(target, GL_GENERATE_MIPMAP_SGIS, GL_TRUE);
         }
+    #endif
         break;
 
     case Texture::BILINEAR_MIPMAP:
+    #ifdef G3D_OSMESA
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    #else
         glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
 
         if (hasAutoMipMap() && settings.autoMipMap) {  
             glTexParameteri(target, GL_GENERATE_MIPMAP_SGIS, GL_TRUE);
         }
+    #endif
         break;
 
     case Texture::NEAREST_MIPMAP:
+    #ifdef G3D_OSMESA
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    #else
         glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
 
         if (hasAutoMipMap() && settings.autoMipMap) {  
             glTexParameteri(target, GL_GENERATE_MIPMAP_SGIS, GL_TRUE);
         }
+    #endif
         break;
 
     case Texture::BILINEAR_NO_MIPMAP:
@@ -956,6 +979,10 @@ static const GLenum cubeFaceTarget[] =
 
 
 static bool isMipMapformat(Texture::InterpolateMode i) {
+#ifdef G3D_OSMESA
+    (void)i;
+    return false;
+#else
     switch (i) {
     case Texture::TRILINEAR_MIPMAP:
     case Texture::BILINEAR_MIPMAP:
@@ -970,6 +997,7 @@ static bool isMipMapformat(Texture::InterpolateMode i) {
 
     alwaysAssertM(false, "Illegal interpolate mode");
     return false;
+#endif
 }
 
 
