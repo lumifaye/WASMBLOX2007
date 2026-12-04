@@ -47,11 +47,11 @@ you can also download classic client content directly from `MaximumADHD`'s githu
 Right mouse button drag turns the camera; the wheel (or `I` / `O`) zooms; arrow keys / `,` `.` pan.
 Left click uses the engine's menu and tools.
 
-On phones and tablets, touch controls activate automatically (or toggle **Touch** on the floating HUD):
-- **Left thumbstick**: walk and strafe (`W` / `A` / `S` / `D`) once **Play Solo** is running
+On phones and tablets, mobile mode is **auto-detected** on boot (via `userAgentData.mobile`, mobile/iPadOS User-Agent + `maxTouchPoints`, `(pointer: coarse)` + `(hover: none)`, or first touch input — without false-positiving touchscreen desktop laptops) and can also be toggled via **Touch** on the floating HUD:
+- **Left thumbstick**: walk and strafe (`W` / `A` / `S` / `D`) once **Play Solo** is running; **tap-to-move (`NewNullTool`) is disabled on mobile** (`rbx_set_mobile_mode`) so orbiting or tapping the screen never walks your character off ledges
 - **Jump / Use / − / +**: jump (`Space`), click/use active tool, and zoom in or out
-- **Canvas gestures**: drag with one finger to orbit the camera, pinch with two fingers to zoom, and tap to click
-- **HUD pills**: open **Menu** (places, Lua console, `MaximumADHD` content packs), **Tools**, **Insert**, and **Play Solo** without needing a physical `` ` `` key
+- **Canvas gestures**: drag with one finger to orbit the camera, pinch with two fingers to zoom, and tap UI / equipped HopperBin tools
+- **Sound & HUD pills**: full WebAudio `FMOD Ex` sound backend (`SoundService`, character footsteps/jump/`uuhhh` death, explosions, studio clicks, and 3D spatial `Part` sounds) with **Sound** mute pill + master volume slider, plus **Menu**, **Tools**, **Insert**, and **Play Solo**
 
 ## decompiled bridge & wasm build
 
