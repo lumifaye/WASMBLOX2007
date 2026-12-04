@@ -129,7 +129,7 @@ public:
 
 	WebWindow(int w, int h) : image(w, h, 4)
 	{
-		ctx = OSMesaCreateContext(OSMESA_RGBA, nullptr);
+		ctx = OSMesaCreateContextExt(OSMESA_RGBA, 16, 8, 0, nullptr);
 		if (!ctx) {
 			throw std::runtime_error("OSMesaCreateContext failed");
 		}
@@ -148,6 +148,13 @@ public:
 		if (!OSMesaMakeCurrent(ctx, const_cast<G3D::uint8*>(image.byte()), GL_UNSIGNED_BYTE, image.width, image.height)) {
 			throw std::runtime_error("OSMesaMakeCurrent failed");
 		}
+		OSMesaPixelStore(OSMESA_Y_UP, 0);
+	}
+
+	void resizeBuffer(int w, int h)
+	{
+		image.resize(w, h, 4);
+		reallyMakeCurrent();
 	}
 
 	void getSettings(G3D::GWindow::Settings& settings) const override
@@ -158,7 +165,7 @@ public:
 		settings.rgbBits = 8;
 		settings.alphaBits = 8;
 		settings.depthBits = 16;
-		settings.stencilBits = 8;
+		settings.stencilBits = 0;
 	}
 
 	int width() const override { return image.width; }
@@ -275,6 +282,7 @@ struct State
 	bool hideGui = false;                                    // +612
 	int width = 0;                                           // +616
 	int height = 0;                                          // +620
+	int qualityLevel = 1;                                    // 0=turbo, 1=balanced, 2=high
 };
 
 State* g_state = nullptr;            // @ 841208
@@ -437,6 +445,62 @@ int rbx_init(int width, int height, const char* contentPath)
 }
 
 EMSCRIPTEN_KEEPALIVE
+int rbx_resize(int width, int height)
+{
+	if (!g_state || width < 64 || height < 64 || width > 2048 || height > 2048) {
+		return -1;
+	}
+	if (width == g_state->width && height == g_state->height) {
+		return 0;
+	}
+	try {
+		RBX::DataModel::Lock lock(g_state->dataModel);
+		g_state->window->resizeBuffer(width, height);
+		g_state->width = width;
+		g_state->height = height;
+		g_state->renderDevice->notifyResize(width, height);
+		g_state->renderDevice->setViewport(
+			G3D::Rect2D::xywh(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height))
+		);
+		if (g_state->input.mousePos.x >= static_cast<float>(width)) {
+			g_state->input.mousePos.x = static_cast<float>(width - 1);
+		}
+		if (g_state->input.mousePos.y >= static_cast<float>(height)) {
+			g_state->input.mousePos.y = static_cast<float>(height - 1);
+		}
+		RBX::UIEvent ev(
+			&g_state->input,
+			RBX::UIEvent::MOUSE_MOVE,
+			G3D::Vector2int16(
+				static_cast<G3D::int16>(g_state->input.mousePos.x), static_cast<G3D::int16>(g_state->input.mousePos.y)
+			),
+			G3D::Vector2int16(static_cast<G3D::int16>(width), static_cast<G3D::int16>(height))
+		);
+		g_state->dataModel->processGui(ev);
+		return 0;
+	}
+	catch (const std::exception& e) {
+		logError("rbx_resize", e);
+		return -1;
+	}
+}
+
+EMSCRIPTEN_KEEPALIVE
+void rbx_set_quality(int level)
+{
+	if (!g_state) {
+		return;
+	}
+	if (level < 0) {
+		level = 0;
+	}
+	else if (level > 2) {
+		level = 2;
+	}
+	g_state->qualityLevel = level;
+}
+
+EMSCRIPTEN_KEEPALIVE
 std::uint8_t* rbx_frame()
 {
 	if (!g_state) {
@@ -449,14 +513,18 @@ std::uint8_t* rbx_frame()
 
 		RBX::RunService* runService = g_state->dataModel->find<RBX::RunService>();
 		if (runService && runService->isRunState()) {
-			// run up to 4 fixed-dt physics/heartbeat steps per animation frame, clamping >250 ms lag spikes.
-			for (int i = 0; i < 4; ++i) {
+			// run fixed-dt physics/heartbeat steps with a 10ms catch-up budget to prevent lag spirals.
+			for (int i = 0; i < 3; ++i) {
 				const double now = nowSeconds();
 				if (now < g_state->nextStepTime) {
 					break;
 				}
-				if (now - g_state->nextStepTime > 0.25) {
+				if (now - g_state->nextStepTime > 0.12) {
 					g_state->nextStepTime = now;
+				}
+				if (i > 0 && (emscripten_get_now() - t0) > 10.0) {
+					g_state->nextStepTime = now;
+					break;
 				}
 				if (!runService->stepOne(g_state->dataModel, g_state->nextStepTime)) {
 					break;
@@ -483,7 +551,17 @@ std::uint8_t* rbx_frame()
 			G3D::RenderDevice* rd = g_state->renderDevice.get();
 			rd->pushState();
 			try {
-				g_state->view->updateSettings(100.0f, 100.0f, false, 20.0f);
+				float shadingQ = 25.0f;
+				float meshQ = 55.0f;
+				if (g_state->qualityLevel <= 0) {
+					shadingQ = 20.0f;
+					meshQ = 20.0f;
+				}
+				else if (g_state->qualityLevel >= 2) {
+					shadingQ = 100.0f;
+					meshQ = 100.0f;
+				}
+				g_state->view->updateSettings(shadingQ, meshQ, false, 20.0f);
 				g_state->view->render(rd);
 				glMatrixMode(GL_MODELVIEW);
 				g_state->dataModel->renderPass3dAdorn(g_state->adorn.get());
@@ -515,12 +593,12 @@ std::uint8_t* rbx_frame()
 
 		G3D::GImage& img = g_state->window->image;
 		std::uint8_t* pixels = img.byte();
-		G3D::GImage::flipRGBAVertical(pixels, pixels, img.width, img.height);
 
-		// force alpha = 255 across the rgba buffer so canvas putImageData stays opaque.
-		const int byteCount = img.width * img.height * 4;
-		for (int i = 3; i < byteCount; i += 4) {
-			pixels[i] = 255;
+		// OSMESA_Y_UP=0 renders directly top-down; force alpha = 255 via SIMD-vectorized 32-bit stores.
+		std::uint32_t* px32 = reinterpret_cast<std::uint32_t*>(pixels);
+		const int pixelCount = img.width * img.height;
+		for (int i = 0; i < pixelCount; ++i) {
+			px32[i] |= 0xFF000000u;
 		}
 
 		const double t3 = emscripten_get_now();
