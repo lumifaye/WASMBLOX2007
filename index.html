@@ -249,12 +249,17 @@
   .stage:not(.live) .hud-bar { display: none; }
   .hud-btn {
     pointer-events: auto; appearance: none; border: 1px solid rgba(255,255,255,.22);
-    background: rgba(12,17,23,.78); color: var(--stage-fg); border-radius: 999px;
+    background: rgba(12,17,23,.85); color: var(--stage-fg); border-radius: 999px;
     padding: 5px 11px; font: 500 12px/1.3 var(--body); cursor: pointer;
-    backdrop-filter: blur(4px); touch-action: manipulation;
+    touch-action: manipulation;
   }
   .hud-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .hud-btn:active { transform: scale(.96); }
+  .hud-fps {
+    background: rgba(12,17,23,.82); border: 1px solid rgba(255,255,255,.16); color: #b9c7d4;
+    border-radius: 999px; padding: 5px 9px; font: 500 11.5px/1.3 var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
 
   /* On-screen multi-touch controls (thumbstick + action cluster) */
   .touch-controls {
@@ -334,13 +339,22 @@
               <div class="meter" id="meterEngine"><span>Engine <b id="engineLabel">waiting</b></span><div class="bar"><i></i></div></div>
               <div class="meter" id="meterContent"><span>Placeholder content <b id="contentLabel">waiting</b></span><div class="bar"><i></i></div></div>
 
-              <label for="size">Render quality
+              <label for="size">Render resolution
                 <select id="size">
-                  <option value="250">Fast, 250 px tall</option>
+                  <option value="180">Ultra fast, 180 px tall (low-end / huge places)</option>
+                  <option value="240">Fast, 240 px tall (recommended for mobile)</option>
                   <option value="300" selected>Balanced, 300 px tall</option>
                   <option value="400">Sharp, 400 px tall</option>
                   <option value="500">Crisp, 500 px tall</option>
                   <option value="720">HD, 720 px tall (needs a fast PC)</option>
+                </select>
+              </label>
+
+              <label for="bootQuality">Graphics detail
+                <select id="bootQuality">
+                  <option value="0">Turbo (fastest geometry &amp; lighting)</option>
+                  <option value="1" selected>Balanced (classic look, no stencil shadows)</option>
+                  <option value="2">High (stencil shadows &amp; full mesh detail)</option>
                 </select>
               </label>
 
@@ -396,6 +410,7 @@
   <aside class="float insert" id="insertPanel" hidden aria-label="Insert"></aside>
 
   <div class="hud-bar" id="hudBar" aria-label="Quick controls">
+    <span class="hud-fps" id="hudFps" aria-hidden="true">– fps</span>
     <button class="hud-btn" type="button" id="hudSoloBtn" title="Spawn Play Solo character">Play Solo</button>
     <button class="hud-btn" type="button" id="hudToolsBtn" aria-pressed="false" title="Toggle studio tools">Tools</button>
     <button class="hud-btn" type="button" id="hudInsertBtn" aria-pressed="false" title="Toggle insert menu">Insert</button>
@@ -429,6 +444,20 @@
           <button class="btn" id="resetBtn" disabled>Reset scene</button>
           <select class="select" id="scene" aria-label="Scene" disabled></select>
           <button class="btn" id="fireBtn" disabled>Fire ball</button>
+          <select class="select" id="liveRes" aria-label="Live resolution" title="Render resolution" disabled>
+            <option value="180">180p</option>
+            <option value="240">240p</option>
+            <option value="300" selected>300p</option>
+            <option value="400">400p</option>
+            <option value="500">500p</option>
+            <option value="720">720p</option>
+          </select>
+          <select class="select" id="liveQuality" aria-label="Graphics detail" title="Graphics detail" disabled>
+            <option value="0">Turbo</option>
+            <option value="1" selected>Balanced</option>
+            <option value="2">High</option>
+          </select>
+          <button class="btn" id="autoResBtn" aria-pressed="true" title="Automatically scale resolution down during heavy lag spikes">Auto FPS</button>
           <button class="btn" id="uiBtn" aria-pressed="true" disabled>Engine UI</button>
           <button class="btn" id="smoothBtn" aria-pressed="false">Smooth</button>
           <button class="btn" id="fsBtn">Fullscreen</button>
@@ -543,7 +572,7 @@ print("dropped 5 bricks")</textarea>
   "use strict";
 
   var $ = function (id) { return document.getElementById(id); };
-  var ENGINE_WASM_BYTES = 5580860;       // used for the progress bar when the server sends no length
+  var ENGINE_WASM_BYTES = 5240897;       // used for the progress bar when the server sends no length
   var ALLOWED_EXT = /\.(png|jpe?g|bmp|tga|dds|gif|fnt|xml|rbxm|rbxl|mesh|lua|txt)$/i;
   var PLACE_EXT = /\.(rbxlx?|rbxmx?|xml)$/i;
   var MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -551,13 +580,19 @@ print("dropped 5 bricks")</textarea>
   var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
   var GH_CONCURRENCY = 10;
   var LOG_LINES = 600;
+  var RES_STEPS = [180, 240, 300, 400, 500, 720];
 
   var S = window.OPENRBX_SCENES;
   var G = window.OPENRBX_GITHUB;
   var M = null;                          // the Emscripten module
   var api = {};
   var W = 480, H = 300;
+  var targetTall = 300;
+  var activeTall = 300;
+  var autoResEnabled = true;
   var ctx = null;
+  var cachedImgData = null, cachedBuf = null, cachedPtr = 0, cachedW = 0, cachedH = 0;
+  var canvasRect = null;
   var running = false;
   var currentScene = S.defaultScene;
   var hasUserContent = false;
@@ -575,7 +610,8 @@ print("dropped 5 bricks")</textarea>
   })();
   if (isCoarseTouch) {
     $("stage").classList.add("is-touch");
-    $("size").value = "250";
+    $("size").value = "240";
+    $("bootQuality").value = "0";
   }
 
   /* ---------- status + log ---------- */
@@ -966,22 +1002,58 @@ print("dropped 5 bricks")</textarea>
     return Promise.resolve(null);
   }
 
-  /* ---------- engine start ---------- */
+  /* ---------- resolution & engine start ---------- */
+  function computeTargetDims(tall) {
+    var rawAspect = window.innerWidth / Math.max(1, window.innerHeight);
+    var maxAspect = isCoarseTouch ? 1.95 : 2.25;
+    var aspect = Math.max(0.55, Math.min(maxAspect, rawAspect));
+    if (aspect < 1) {
+      // Portrait phone/tablet: treat selected size as the short (horizontal) dimension so CPU load stays fast.
+      var pw = Math.max(160, Math.round(tall / 2) * 2);
+      var ph = Math.min(480, Math.max(200, Math.round((pw / aspect) / 2) * 2));
+      return [pw, ph];
+    }
+    var lh = Math.max(140, Math.round(tall / 2) * 2);
+    var lw = Math.max(180, Math.round(lh * aspect / 2) * 2);
+    return [lw, lh];
+  }
+
+  function syncAutoResLabel() {
+    $("autoResBtn").textContent = (autoResEnabled && activeTall !== targetTall) ? ("Auto FPS (" + activeTall + "p)") : "Auto FPS";
+  }
+
+  function applyResolution(tall, fromAuto) {
+    tall = Number(tall) || 300;
+    if (!fromAuto) targetTall = tall;
+    activeTall = tall;
+    var dims = computeTargetDims(tall);
+    var nw = dims[0], nh = dims[1];
+    if (M && api.resize && (nw !== W || nh !== H)) {
+      if (api.resize(nw, nh) === 0) {
+        W = nw; H = nh;
+        var c = $("view");
+        c.width = W; c.height = H;
+        cachedImgData = null;
+        canvasRect = null;
+        lastCursor = [Math.min(W - 1, lastCursor[0]), Math.min(H - 1, lastCursor[1])];
+      }
+    }
+    if (!fromAuto) $("liveRes").value = String(tall);
+    syncAutoResLabel();
+  }
+
   function start() {
     $("start").disabled = true;
     $("bootMsg").hidden = true;
     setStatus("Starting…", "busy");
     var tall = Number($("size").value) || 300;
-    var rawAspect = window.innerWidth / Math.max(1, window.innerHeight);
-    var aspect = Math.max(0.55, Math.min(2.4, rawAspect));
-    if (aspect < 1) {
-      // Portrait phone/tablet: treat selected size as the short (horizontal) dimension so CPU load stays fast.
-      W = Math.max(160, Math.round(tall / 2) * 2);
-      H = Math.min(520, Math.max(200, Math.round((W / aspect) / 2) * 2));
-    } else {
-      H = tall;
-      W = Math.round(tall * aspect / 2) * 2;
-    }
+    var initQuality = Number($("bootQuality").value);
+    if (isNaN(initQuality)) initQuality = 1;
+    targetTall = activeTall = tall;
+    $("liveRes").value = String(tall);
+    $("liveQuality").value = String(initQuality);
+    var dims = computeTargetDims(tall);
+    W = dims[0]; H = dims[1];
 
     var logSys = function (t) { log(t, "sys"); };
     return resolveInitialPlace().then(function (initPlace) {
@@ -995,6 +1067,9 @@ print("dropped 5 bricks")</textarea>
     }).then(function (mod) {
       M = mod;
       api.init = M.cwrap("rbx_init", "number", ["number", "number", "string"]);
+      api.resize = M._rbx_resize ? M.cwrap("rbx_resize", "number", ["number", "number"]) : null;
+      api.setQuality = M._rbx_set_quality ? M.cwrap("rbx_set_quality", null, ["number"]) : null;
+      api.perf = M._rbx_perf ? M.cwrap("rbx_perf", "number", ["number"]) : null;
       api.frame = M.cwrap("rbx_frame", "number", []);
       api.lua = M.cwrap("rbx_run_lua", "number", ["string", "string"]);
       api.place = M.cwrap("rbx_load_place", "number", ["string"]);
@@ -1015,10 +1090,13 @@ print("dropped 5 bricks")</textarea>
       logSys("content ready (" + placeholder.length + " bundled" + (extraCount ? ", " + extraCount + " added" : "") + ").");
       var rc = api.init(W, H, "/content/");
       if (rc !== 0) throw new Error("The engine failed to initialise. The engine log shows the reason; missing content files are the usual cause.");
+      if (api.setQuality) api.setQuality(initQuality);
 
       var canvas = $("view");
       canvas.width = W; canvas.height = H;
-      ctx = canvas.getContext("2d", { alpha: false });
+      ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d", { alpha: false });
+      cachedImgData = null;
+      canvasRect = null;
       canvas.className = $("smoothBtn").getAttribute("aria-pressed") === "true" ? "smooth" : "crisp";
 
       if (pendingBootPlace) {
@@ -1079,6 +1157,21 @@ print("dropped 5 bricks")</textarea>
 
   var guiOn = true;
   $("uiBtn").onclick = function () { guiOn = !guiOn; api.showGui(guiOn ? 1 : 0); this.setAttribute("aria-pressed", String(guiOn)); };
+
+  $("liveRes").onchange = function () {
+    applyResolution(Number(this.value), false);
+    if (M) $("view").focus();
+  };
+  $("liveQuality").onchange = function () {
+    if (M && api.setQuality) api.setQuality(Number(this.value));
+    if (M) $("view").focus();
+  };
+  $("autoResBtn").onclick = function () {
+    autoResEnabled = !autoResEnabled;
+    this.setAttribute("aria-pressed", String(autoResEnabled));
+    if (!autoResEnabled && activeTall !== targetTall) applyResolution(targetTall, true);
+    syncAutoResLabel();
+  };
 
   $("smoothBtn").onclick = function () {
     var on = this.getAttribute("aria-pressed") !== "true";
@@ -1310,7 +1403,9 @@ print("dropped 5 bricks")</textarea>
   $("restartBtn").onclick = function () { location.reload(); };
 
   function enableControls() {
-    ["runBtn", "resetBtn", "scene", "fireBtn", "uiBtn", "luaRun", "placeFile", "placeUrlBtn", "placeXmlBtn"].forEach(function (id) { $(id).disabled = false; });
+    ["runBtn", "resetBtn", "scene", "fireBtn", "liveRes", "liveQuality", "uiBtn", "luaRun", "placeFile", "placeUrlBtn", "placeXmlBtn"].forEach(function (id) { $(id).disabled = false; });
+    if (!api.resize) $("liveRes").disabled = true;
+    if (!api.setQuality) $("liveQuality").disabled = true;
     Array.prototype.forEach.call(document.querySelectorAll("#mapList button, #ghPlaceList button"), function (b) { b.disabled = false; });
     $("soloBtn").disabled = !hasCI("/content", ["fonts", "character.rbxm"]);
   }
@@ -1343,8 +1438,25 @@ print("dropped 5 bricks")</textarea>
   /* ---------- input (mouse, multi-touch look + pinch-to-zoom, virtual thumbstick & HUD) ---------- */
   var canvas = $("view");
   var lastCursor = [Math.floor(W / 2), Math.floor(H / 2)];
+  var pendingMove = false, pendingMoveX = 0, pendingMoveY = 0;
+  var pendingDeltaX = 0, pendingDeltaY = 0;
+  var resizeTimer = 0;
+
+  function invalidateCanvasRect() { canvasRect = null; }
+  function scheduleAspectSync() {
+    invalidateCanvasRect();
+    if (!M || !api.resize) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (M) applyResolution(activeTall, true);
+    }, 180);
+  }
+  window.addEventListener("resize", scheduleAspectSync, { passive: true });
+  window.addEventListener("orientationchange", scheduleAspectSync, { passive: true });
+  document.addEventListener("fullscreenchange", scheduleAspectSync);
+
   function toEngineXY(clientX, clientY) {
-    var r = canvas.getBoundingClientRect();
+    var r = canvasRect || (canvasRect = canvas.getBoundingClientRect());
     // The canvas letterboxes its bitmap (object-fit: contain), so map through the drawn rectangle.
     var scale = Math.min(r.width / W, r.height / H) || 1;
     var dw = W * scale, dh = H * scale;
@@ -1356,6 +1468,25 @@ print("dropped 5 bricks")</textarea>
   }
   function toEngine(e) { return toEngineXY(e.clientX, e.clientY); }
 
+  function queueMouseMove(x, y) {
+    pendingMoveX = x; pendingMoveY = y; pendingMove = true;
+  }
+  function queueMouseDelta(dx, dy) {
+    pendingDeltaX += dx; pendingDeltaY += dy;
+  }
+  function flushPendingPointer() {
+    if (!M) return;
+    if (pendingMove) {
+      pendingMove = false;
+      api.mouse(5, pendingMoveX, pendingMoveY);
+    }
+    var ix = Math.trunc(pendingDeltaX), iy = Math.trunc(pendingDeltaY);
+    if (ix || iy) {
+      pendingDeltaX -= ix; pendingDeltaY -= iy;
+      api.mouseDelta(ix, iy);
+    }
+  }
+
   var mouseDrag = null;            // desktop right-mouse drag state
   var canvasTouches = {};          // pointerId -> { x, y, startX, startY, t, moved }
   var pinchDist = 0;
@@ -1366,6 +1497,8 @@ print("dropped 5 bricks")</textarea>
 
   canvas.addEventListener("pointerdown", function (e) {
     if (!M) return;
+    canvasRect = canvas.getBoundingClientRect();
+    flushPendingPointer();
     canvas.focus();
     try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* capture is optional */ }
     var p = toEngine(e);
@@ -1412,9 +1545,8 @@ print("dropped 5 bricks")</textarea>
       var ids = touchIds();
       if (ids.length === 1) {
         var p = toEngine(e);
-        api.mouse(5, p[0], p[1]);
-        var rdx = Math.round(dx), rdy = Math.round(dy);
-        if (rdx || rdy) api.mouseDelta(rdx, rdy);
+        queueMouseMove(p[0], p[1]);
+        if (dx || dy) queueMouseDelta(dx, dy);
       } else if (ids.length >= 2) {
         var t0 = canvasTouches[ids[0]], t1 = canvasTouches[ids[1]];
         var dist = Math.hypot(t0.x - t1.x, t0.y - t1.y);
@@ -1431,16 +1563,17 @@ print("dropped 5 bricks")</textarea>
       return;
     }
     var pm = toEngine(e);
-    api.mouse(5, pm[0], pm[1]);
+    queueMouseMove(pm[0], pm[1]);
     if (mouseDrag) {
-      var mdx = Math.round(e.clientX - mouseDrag.x), mdy = Math.round(e.clientY - mouseDrag.y);
-      if (mdx || mdy) { api.mouseDelta(mdx, mdy); mouseDrag.x = e.clientX; mouseDrag.y = e.clientY; }
+      var mdx = e.clientX - mouseDrag.x, mdy = e.clientY - mouseDrag.y;
+      if (mdx || mdy) { queueMouseDelta(mdx, mdy); mouseDrag.x = e.clientX; mouseDrag.y = e.clientY; }
     }
   });
 
   function endCanvasTouch(e, allowTap) {
     var rec = canvasTouches[e.pointerId];
     if (!rec) return;
+    flushPendingPointer();
     delete canvasTouches[e.pointerId];
     var ids = touchIds();
     var p = toEngine(e);
@@ -1460,13 +1593,14 @@ print("dropped 5 bricks")</textarea>
 
   canvas.addEventListener("pointerup", function (e) {
     if (!M) return;
+    flushPendingPointer();
     if (e.pointerType === "touch") {
       endCanvasTouch(e, true);
       return;
     }
     var p = toEngine(e);
     if (e.button === 0) api.mouse(4, p[0], p[1]);
-    else if (e.button === 2) { mouseDrag = null; api.mouse(2, p[0], p[1]); }
+    else if (e.button === 2) { mouseDrag = null; pendingDeltaX = 0; pendingDeltaY = 0; api.mouse(2, p[0], p[1]); }
   });
   canvas.addEventListener("pointercancel", function (e) {
     if (e.pointerType === "touch") endCanvasTouch(e, false);
@@ -1545,6 +1679,7 @@ print("dropped 5 bricks")</textarea>
 
   var stickEl = $("touchStick"), puckEl = $("touchPuck");
   var stickPointerId = null;
+  var stickRect = null;
   var stickKeys = { w: false, a: false, s: false, d: false };
   var KEY_MAP = { w: 119, a: 97, s: 115, d: 100 };
 
@@ -1560,13 +1695,14 @@ print("dropped 5 bricks")</textarea>
 
   function resetStick() {
     stickPointerId = null;
+    stickRect = null;
     stickEl.classList.remove("active");
     puckEl.style.transform = "translate3d(0px, 0px, 0px)";
     applyStickKeys({ w: false, a: false, s: false, d: false });
   }
 
   function updateStickFromEvent(e) {
-    var r = stickEl.getBoundingClientRect();
+    var r = stickRect || (stickRect = stickEl.getBoundingClientRect());
     var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     var maxR = Math.max(24, r.width / 2 - 22);
     var dx = e.clientX - cx, dy = e.clientY - cy;
@@ -1815,8 +1951,46 @@ print("dropped 5 bricks")</textarea>
 
   /* ---------- frame loop ---------- */
   var frames = 0, msSum = 0, lastStat = performance.now(), failures = 0;
+  var slowStreak = 0, fastStreak = 0;
+  var hudFpsEl = $("hudFps"), statsEl = $("stats");
+
+  function stepAutoRes(avgWorkMs, fps) {
+    if (!autoResEnabled || !api.resize) return;
+    var curIdx = RES_STEPS.indexOf(activeTall);
+    if (curIdx < 0) curIdx = 2;
+    var targetIdx = RES_STEPS.indexOf(targetTall);
+    if (targetIdx < 0) targetIdx = curIdx;
+
+    if (avgWorkMs > 24 || fps < 34) {
+      slowStreak++; fastStreak = 0;
+      if (slowStreak >= 2) {
+        slowStreak = 0;
+        if (curIdx > 0) {
+          applyResolution(RES_STEPS[curIdx - 1], true);
+        } else if (api.setQuality && Number($("liveQuality").value) > 0) {
+          $("liveQuality").value = "0";
+          api.setQuality(0);
+        }
+      }
+    } else if (avgWorkMs < 9.5 && fps >= 54 && curIdx < targetIdx) {
+      fastStreak++; slowStreak = 0;
+      if (fastStreak >= 6) {
+        fastStreak = 0;
+        applyResolution(RES_STEPS[curIdx + 1], true);
+      }
+    } else {
+      slowStreak = 0; fastStreak = 0;
+    }
+  }
+
   function tick() {
     requestAnimationFrame(tick);
+    if (document.hidden) {
+      lastStat = performance.now();
+      frames = 0; msSum = 0;
+      return;
+    }
+    flushPendingPointer();
     var t0 = performance.now();
     var ptr = api.frame();
     if (!ptr) {
@@ -1824,13 +1998,27 @@ print("dropped 5 bricks")</textarea>
       return;
     }
     failures = 0;
-    var pixels = new Uint8ClampedArray(M.HEAPU8.buffer, ptr, W * H * 4);
-    ctx.putImageData(new ImageData(pixels, W, H), 0, 0);
+    var heapBuf = M.HEAPU8.buffer;
+    if (!cachedImgData || cachedBuf !== heapBuf || cachedPtr !== ptr || cachedW !== W || cachedH !== H) {
+      cachedBuf = heapBuf;
+      cachedPtr = ptr;
+      cachedW = W;
+      cachedH = H;
+      cachedImgData = new ImageData(new Uint8ClampedArray(heapBuf, ptr, W * H * 4), W, H);
+    }
+    ctx.putImageData(cachedImgData, 0, 0);
     var t1 = performance.now();
     frames++; msSum += t1 - t0;
     if (t1 - lastStat >= 500) {
       var fps = frames * 1000 / (t1 - lastStat);
-      $("stats").textContent = fps.toFixed(0) + " fps · " + (msSum / frames).toFixed(0) + " ms/frame";
+      var avgMs = msSum / frames;
+      var resTag = W + "×" + H;
+      hudFpsEl.textContent = fps.toFixed(0) + " fps";
+      if (!debugEl.hidden) {
+        var extra = api.perf ? " (sim " + api.perf(0).toFixed(1) + " + draw " + api.perf(1).toFixed(1) + " ms)" : "";
+        statsEl.textContent = fps.toFixed(0) + " fps · " + avgMs.toFixed(1) + " ms" + extra + " · " + resTag;
+      }
+      stepAutoRes(avgMs, fps);
       frames = 0; msSum = 0; lastStat = t1;
     }
   }
