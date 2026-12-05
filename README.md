@@ -4,6 +4,12 @@ The OpenRBX engine, a 2007 Roblox reconstruction, compiled to WebAssembly and dr
 
 ## Run it
 
+coolometer
+
+100%
+
+[████████████████████]
+
     python3 serve.py          # then open http://127.0.0.1:8000/
 
 The page cannot be opened straight from disk (browsers refuse to load the WebAssembly module from
