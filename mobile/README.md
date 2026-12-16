@@ -8,7 +8,7 @@ The Android project is in `android/`. It is a small Kotlin + Android WebView she
 
 `https://lumifaye.github.io/WASMBLOX2007/`
 
-The engine, renderer, touch controls, avatar editor, and multiplayer remain the existing web/WASM implementation. This scaffold does **not** port the C++ engine to Android or bundle an offline copy of the web build.
+The engine, renderer, touch controls, avatar editor, and multiplayer currently remain the existing web/WASM implementation. This WebView app is an interim step: **a full native mobile port is planned for soon**, including moving beyond the browser wrapper toward a native mobile engine host. The current scaffold does not yet port the C++ engine to Android or bundle an offline copy of the web build.
 
 ### Build
 
@@ -36,4 +36,4 @@ Requirements:
 - Native audio focus integration
 - iOS host
 
-The existing web client already contains mobile touch-mode detection and controls. This Android wrapper intentionally reuses that path rather than introducing a second, divergent control system.
+The existing web client already contains mobile touch-mode detection and controls. This Android wrapper intentionally reuses that path for now rather than introducing a second, divergent control system. The planned native port will replace this temporary WebView-based approach.
