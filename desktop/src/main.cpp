@@ -11,7 +11,7 @@ constexpr int kInitialHeight = 720;
 bool run()
 {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
-        std::cerr << "SDL_Init failed: " << SDL_GetError() << '\\n';
+        std::cerr << "SDL_Init failed: " << SDL_GetError() << '\n';
         return false;
     }
 
@@ -25,7 +25,7 @@ bool run()
     );
 
     if (!window) {
-        std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << '\\n';
+        std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << '\n';
         SDL_Quit();
         return false;
     }
@@ -41,13 +41,13 @@ bool run()
     }
 
     if (!renderer) {
-        std::cerr << "SDL_CreateRenderer failed: " << SDL_GetError() << '\\n';
+        std::cerr << "SDL_CreateRenderer failed: " << SDL_GetError() << '\n';
         SDL_DestroyWindow(window);
         SDL_Quit();
         return false;
     }
 
-    std::cout << "WASMBLOX2007 desktop shell started. Engine integration is not wired yet.\\n";
+    std::cout << "WASMBLOX2007 desktop shell started. Engine integration is not wired yet.\n";
 
     bool running = true;
     while (running) {
