@@ -43,7 +43,7 @@ every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pag
 
 ## native Android mobile scaffold
 
-A starter Android WebView host is available in [`mobile/android/`](mobile/android/), with setup notes in [`mobile/README.md`](mobile/README.md). It opens the hosted browser build and reuses the existing touch controls described below. This is a thin online wrapper, not a native engine port or offline APK yet.
+A starter Android host is available in [`mobile/android/`](mobile/android/), with setup notes in [`mobile/README.md`](mobile/README.md). The current build uses a WebView to run the hosted browser version and reuses the existing touch controls described below. **A full native mobile port is planned for soon**; this WebView app is an interim scaffold, not the final native implementation.
 
 ## Places
 
