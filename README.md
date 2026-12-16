@@ -41,6 +41,10 @@ Open **Customize Avatar** on the start screen, **Edit Avatar** in the multiplaye
 
 every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml` to compile `openrbx.js` and `openrbx.wasm` fresh from `decompiled/` with emscripten `7.0.1`, run a headless node.js 3d render smoke check against the compiled wasm module, upload the `openrbx-wasm-build` workflow artifact, and deploy the compiled web bundle to github pages (`https://lumifaye.github.io/WASMBLOX2007/`).
 
+## native Android mobile scaffold
+
+A starter Android WebView host is available in [`mobile/android/`](mobile/android/), with setup notes in [`mobile/README.md`](mobile/README.md). It opens the hosted browser build and reuses the existing touch controls described below. This is a thin online wrapper, not a native engine port or offline APK yet.
+
 ## Places
 
 Put `.rbxl` / `.rbxm` / `.xml` files in `maps/` and list them in `maps/manifest.json`
